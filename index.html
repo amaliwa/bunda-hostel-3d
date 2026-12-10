@@ -291,6 +291,48 @@ dimensionsButton.onclick = () => showDimensions(!siteDimensions.visible);
 $('siteplan').onclick = () => {showDimensions(true);$('top').click();};
 $('reset').addEventListener('click',() => showDimensions(false));
 showDimensions(false);
+
+// Optional parking study on the forecourt side of the hostel.
+const parking = new T.Group();
+parking.position.set(D[0],0,D[1]);
+parking.rotation.y = -Math.atan2(v[1],v[0]);
+scene.add(parking);
+const bay = {x:14,z:11,length:5,width:2.6,count:3};
+const marking = mat(0xeee9db);
+const parkingSurface = mat(0x847b6c);
+const tyre = mat(0x292b2a);
+const cars = [0x426077,0xd6d7d2,0x775342];
+box(parking,bay.x,bay.z,.033,bay.length,bay.width*bay.count,.025,parkingSurface);
+for (let i=0;i<=bay.count;i++) {
+  box(parking,bay.x,bay.z+i*bay.width,.059,bay.length,.055,.008,marking);
+}
+for (const [index,color] of cars.entries()) {
+  const car = new T.Group();
+  car.position.set(bay.x+.4,.06,bay.z+index*bay.width+.42);
+  parking.add(car);
+  const body = mat(color);
+  box(car,0,0,.30,4.15,1.76,.60,body);
+  box(car,1.05,.09,.88,2.02,1.58,.40,glass);
+  box(car,1.20,.06,1.27,1.75,1.64,.07,body);
+  for (const x of [.8,3.35]) for (const z of [0,1.76]) {
+    const wheel = new T.Mesh(new T.CylinderGeometry(.29,.29,.16,12),tyre);
+    wheel.rotation.x = Math.PI/2;
+    wheel.position.set(x,.29,z);
+    car.add(wheel);
+  }
+}
+dimensionLabel(parking,'Parking concept',bay.x+bay.length/2,bay.z+bay.width*bay.count+1.25);
+const parkingButton = document.createElement('button');
+parkingButton.type = 'button';
+parkingButton.textContent = 'Parking';
+dimensionsButton.after(parkingButton);
+function showParking(on) {
+  parking.visible = on;
+  parkingButton.setAttribute('aria-pressed',String(on));
+}
+parkingButton.onclick = () => showParking(!parking.visible);
+$('reset').addEventListener('click',() => showParking(false));
+showParking(false);
 // Simple recognizable appliances, all facing the room.
 box(kitchen,3.65,.24,0,2.1,.62,.85,slab);box(kitchen,4.7,.28,.85,1,.52,.045,metal);for(let x of [4.94,5.43])ell(kitchen,x,.895,.53,.19,.015,.18,basinInside);tap20(kitchen,5.2,.31,.9);
 box(kitchen,2.9,.24,0,.65,.65,.9,ceramic);box(kitchen,2.95,.84,.25,.55,.025,.42,rail);box(kitchen,2.98,.875,.65,.49,.035,.035,metal);for(let x of [3.06,3.39])for(let z of [.4,.69])ell(kitchen,x,.91,z,.105,.018,.105,rail);for(let i=0;i<4;i++)ell(kitchen,3.0+i*.14,.81,.9,.035,.035,.025,rail);
