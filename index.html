@@ -224,14 +224,18 @@ $('roomtoggle').setAttribute('aria-pressed','true');$('fixturetoggle').setAttrib
 
 const earlySite=new T.Group(),futureWater=new T.Group();earlySite.userData.inspect={title:'Early site works',detail:'Fence and provisional water point'};futureWater.userData.inspect={title:'Future water system',detail:'Reserved tank and distribution structure concept'};scene.add(earlySite,futureWater);
 // Candidate locations only: not approved for drilling or excavation.
-const bx=-8.8,bz=36.0;
-box(earlySite,bx-1,bz-1,0,2,2,.12,slab);box(earlySite,bx-.10,bz-.10,.12,.20,.20,1.05,metal);line(earlySite,[bx,bz],[bx+.48,bz],.08,metal,1.1,.08);line(earlySite,[bx,bz],[bx-.45,bz],.07,metal,.9,.07);
+// Locate the candidate beside the laundry using the default lease alignment.
+const waterAlong = hostelSite.along + 11.7;
+const waterInward = hostelSite.inward + 7.6;
+const bx = D[0] + v[0]*waterAlong - v[1]*waterInward;
+const bz = D[1] + v[1]*waterAlong + v[0]*waterInward;
+box(earlySite,bx-.65,bz-.65,0,1.3,1.3,.12,slab);box(earlySite,bx-.10,bz-.10,.12,.20,.20,1.05,metal);line(earlySite,[bx,bz],[bx+.48,bz],.08,metal,1.1,.08);line(earlySite,[bx,bz],[bx-.45,bz],.07,metal,.9,.07);
 // The provisional pit latrine has been removed pending a new location.
-// Reserved 5 x 5 m water zone, marked without paving.
-for(const [a,b] of [[[bx-4,bz-3],[bx+1,bz-3]],[[bx+1,bz-3],[bx+1,bz+2]],[[bx+1,bz+2],[bx-4,bz+2]],[[bx-4,bz+2],[bx-4,bz-3]]])line(earlySite,a,b,.025,metal,.025,.045);
-const waterLabel=label('Chitsime · B',bx,bz,1.6);earlySite.add(waterLabel);
+const waterLabel=label('Chitsime (provisional)',bx,bz,1.6);
+waterLabel.userData.inspect.detail = 'Candidate water point near the laundry. Siting remains provisional.';
+earlySite.add(waterLabel);
 $('sitephase').options[0].textContent='1 · Fence & water';
-const tx=bx-2.5,tz=bz-1.5;for(let x of [tx-1,tx+1])for(let z of [tz-1,tz+1])box(futureWater,x,z,0,.12,.12,5,metal);box(futureWater,tx-1.15,tz-1.15,4.95,2.3,2.3,.15,metal);let tank=new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303c38));tank.position.set(tx,5.925,tz);futureWater.add(tank);let tl=label('Future water tank',tx,tz,7);futureWater.add(tl);
+const tx=-11.3,tz=34.5;for(let x of [tx-1,tx+1])for(let z of [tz-1,tz+1])box(futureWater,x,z,0,.12,.12,5,metal);box(futureWater,tx-1.15,tz-1.15,4.95,2.3,2.3,.15,metal);let tank=new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303c38));tank.position.set(tx,5.925,tz);futureWater.add(tank);let tl=label('Future water tank',tx,tz,7);futureWater.add(tl);
 const siteLabels=labelItems.filter(a=>a.sp.material.map&&a.sp.position.y===3.2).map(a=>a.sp);
 function sitePhase(){let n=Number($('sitephase').value);building.visible=n>=3;guard.visible=n>=2;siteLabels.forEach(o=>o.visible=n>=2);futureWater.visible=n===4;}
 $('sitephase').onchange=sitePhase;$('siteplan').onclick=()=>$('top').click();sitePhase();
