@@ -106,7 +106,7 @@ const labels=new T.Group();scene.add(labels);const labelItems=[];
 function label(text,x,z,y=.25,corner=false){let cv=document.createElement('canvas');let c=cv.getContext('2d');c.font='600 44px sans-serif';cv.width=Math.ceil(c.measureText(text).width)+24;cv.height=64;c=cv.getContext('2d');c.font='600 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.8)';c.strokeText(text,cv.width/2,32);c.fillStyle='#26372d';c.fillText(text,cv.width/2,32);let tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;let sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthTest:true,depthWrite:false}));sp.position.set(x,y,z);sp.userData.inspect={title:text,detail:corner?'Survey corner marker':'3D location label'};labels.add(sp);labelItems.push({sp,ratio:cv.width/64,corner});return sp;}
 for(const [i,p] of pts.entries()){let marker=new T.Mesh(new T.CylinderGeometry(.22,.22,.12,16),mat(0xd9b75b));marker.position.set(p[0],2.16,p[1]);labels.add(marker);label('ABCD'[i],p[0],p[1],2.65,true);}
 label('S125 (approx.)',42,-15);label('Pamanda',-65,12,5);label('Main Gate',entry[0],entry[1],2.3);let pg=G(11.6);label('Small Gate',pg[0],pg[1],1.2);let sec=P(4.4,2),store=P(1.25,2);label('Gatehouse',(sec[0]+store[0])/2,(sec[1]+store[1])/2,3.2);label('Kapinga',-13,32);const sandLabel=label('Open Space',-20,8);label('Access road',-49,-2);document.getElementById('labels').setAttribute('aria-pressed','true');document.getElementById('labels').onclick=()=>{labels.visible=!labels.visible;document.getElementById('labels').textContent='Labels: '+(labels.visible?'on':'off');document.getElementById('labels').setAttribute('aria-pressed',String(labels.visible));};
-function updateLabels(){for(const item of labelItems){const {sp,ratio,corner}=item;let d=camera.position.distanceTo(sp.getWorldPosition(new T.Vector3()));let h=Math.min(sp.parent===labels?2.2:.38,Math.max(.12,d*2*Math.tan(Math.PI/6)*(corner?20:15)/innerHeight));sp.scale.set(h*ratio,h,1);sp.material.opacity=item.room?T.MathUtils.smoothstep(58-d,0,24):1;}}
+function updateLabels(){for(const item of labelItems){const {sp,ratio,corner,dimension}=item;let d=camera.position.distanceTo(sp.getWorldPosition(new T.Vector3()));let h=Math.min(dimension?6:sp.parent===labels?2.2:.38,Math.max(.12,d*2*Math.tan(Math.PI/6)*(dimension?19:corner?20:15)/innerHeight));sp.scale.set(h*ratio,h,1);sp.material.opacity=item.room?T.MathUtils.smoothstep(58-d,0,24):1;}}
 // Concept placement measured from D along D–A and inward from that boundary.
 const hostelSite = {along:25.1, inward:2.1};
 const placementNote = document.createElement('small');
@@ -238,7 +238,59 @@ $('sitephase').options[0].textContent='1 · Fence & water';
 const tx=-11.3,tz=34.5;for(let x of [tx-1,tx+1])for(let z of [tz-1,tz+1])box(futureWater,x,z,0,.12,.12,5,metal);box(futureWater,tx-1.15,tz-1.15,4.95,2.3,2.3,.15,metal);let tank=new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303c38));tank.position.set(tx,5.925,tz);futureWater.add(tank);let tl=label('Future water tank',tx,tz,7);futureWater.add(tl);
 const siteLabels=labelItems.filter(a=>a.sp.material.map&&a.sp.position.y===3.2).map(a=>a.sp);
 function sitePhase(){let n=Number($('sitephase').value);building.visible=n>=3;guard.visible=n>=2;siteLabels.forEach(o=>o.visible=n>=2);futureWater.visible=n===4;}
-$('sitephase').onchange=sitePhase;$('siteplan').onclick=()=>$('top').click();sitePhase();
+$('sitephase').onchange=sitePhase;sitePhase();
+
+// Dimensions use the modeled lease vertices and the ground slab outline.
+const siteDimensions = new T.Group();
+const buildingDimensions = new T.Group();
+scene.add(siteDimensions);
+building.add(buildingDimensions);
+function dimensionLabel(parent, text, x, z) {
+  const sprite = label(text,x,z,.12);
+  parent.add(sprite);
+  sprite.material.depthTest = false;
+  sprite.renderOrder = 10;
+  delete sprite.userData.inspect;
+  labelItems.at(-1).dimension = true;
+}
+for (const [index, start] of pts.entries()) {
+  const endPoint = pts[(index+1)%pts.length];
+  const [dx,dz] = [endPoint[0]-start[0],endPoint[1]-start[1]];
+  const length = Math.hypot(dx,dz);
+  const x = (start[0]+endPoint[0])/2 + 2.6*dz/length;
+  const z = (start[1]+endPoint[1])/2 - 2.6*dx/length;
+  dimensionLabel(siteDimensions,`${'ABCD'[index]}–${'ABCD'[(index+1)%4]} ${length.toFixed(2)} m`,x,z);
+}
+const footprintArea = 8.615*4.77 + 6.075*9.69 + 3.848*7.805;
+const envelopeWidth = 9.923 + 2.537;
+const envelopeLength = end;
+const envelope = new T.LineLoop(
+  new T.BufferGeometry().setFromPoints([
+    [-2.537,0],[9.923,0],[9.923,end],[-2.537,end],
+  ].map(([x,z])=>new T.Vector3(x,.09,z))),
+  new T.LineDashedMaterial({color:0x285e52,dashSize:.45,gapSize:.25,depthTest:false}),
+);
+envelope.computeLineDistances();
+envelope.renderOrder = 9;
+buildingDimensions.add(envelope);
+dimensionLabel(buildingDimensions,`Footprint ≈ ${Math.round(footprintArea)} m²`,3.7,6.6);
+dimensionLabel(buildingDimensions,`${envelopeWidth.toFixed(2)} × ${envelopeLength.toFixed(2)} m`,3.7,9.3);
+const dimensionsButton = document.createElement('button');
+dimensionsButton.type = 'button';
+dimensionsButton.textContent = 'Dimensions';
+$('siteplan').after(dimensionsButton);
+const dimensionsNote = document.createElement('small');
+dimensionsNote.textContent = 'Footprint includes the veranda. Dashed box shows the overall ground envelope.';
+$('siteplan').parentElement.after(dimensionsNote);
+function showDimensions(on) {
+  siteDimensions.visible = buildingDimensions.visible = on;
+  dimensionsNote.hidden = !on;
+  dimensionsButton.setAttribute('aria-pressed',String(on));
+}
+dimensionsButton.onclick = () => showDimensions(!siteDimensions.visible);
+$('siteplan').onclick = () => {showDimensions(true);$('top').click();};
+$('reset').addEventListener('click',() => showDimensions(false));
+showDimensions(false);
 // Simple recognizable appliances, all facing the room.
 box(kitchen,3.65,.24,0,2.1,.62,.85,slab);box(kitchen,4.7,.28,.85,1,.52,.045,metal);for(let x of [4.94,5.43])ell(kitchen,x,.895,.53,.19,.015,.18,basinInside);tap20(kitchen,5.2,.31,.9);
 box(kitchen,2.9,.24,0,.65,.65,.9,ceramic);box(kitchen,2.95,.84,.25,.55,.025,.42,rail);box(kitchen,2.98,.875,.65,.49,.035,.035,metal);for(let x of [3.06,3.39])for(let z of [.4,.69])ell(kitchen,x,.91,z,.105,.018,.105,rail);for(let i=0;i<4;i++)ell(kitchen,3.0+i*.14,.81,.9,.035,.035,.025,rail);
