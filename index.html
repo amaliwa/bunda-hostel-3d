@@ -52,9 +52,42 @@ for(let i=0;i<4;i++){let zz=wash+i*1.115;wall(g,cx,zz,.115,.1);box(g,cx,zz+.1,2.
 }
 plan(ground,false);plan(upper,true);
 // Lounge and veranda: sheet 11, 7.155 x 4.54 clear lounge.
-box(ground,-2.537,0,-.08,8.615,4.77,.1,slab);windowWall(ground,-1.537,0,7.615,true,[[.23,1.23,0,2.1]]);windowWall(ground,-1.537,0,4.77,false,[[1.65,3.15,.6,2.1]]);windowWall(ground,5.848,0,4.77,false,[[.3,1.3,1.1,2.1],[3.4,4.4,1.1,2.1]]);wall(ground,-1.537,4.54,6.48,.23);
-// Sheet 11 lounge entrance: 1.000 m opening, 0.230 m from the north-west corner.
-function loungeEntrance(){const frame=mat(0x343a3b),leafMat=new T.MeshStandardMaterial({color:0x3d4645,roughness:.38,metalness:.12}),g=new T.Group();g.position.set(-1.307,0,0);g.userData.inspect={title:'Lounge entrance',detail:'1,000 mm external door · opening begins 230 mm from the corner'};ground.add(g);box(g,-.045,-.065,0,.09,.13,2.2,frame);box(g,.955,-.065,0,.09,.13,2.2,frame);box(g,-.045,-.065,2.1,1.09,.13,.1,frame);const hinge=new T.Group();hinge.rotation.y=-Math.PI*.42;g.add(hinge);const leaf=box(hinge,.045,-.028,.05,.91,.056,2.0,leafMat);box(hinge,.15,-.034,.32,.62,.012,1.3,glass);let handle=new T.Mesh(new T.SphereGeometry(.035,10,8),mat(0xb6a36b));handle.position.set(.82,.98,-.07);hinge.add(handle);return g}const loungeDoor=loungeEntrance();
+const loungeFrontX = -1.537;
+const loungeDoorStart = .23;
+const loungeDoorWidth = 1.5;
+const loungeDoorCenter = loungeDoorStart + loungeDoorWidth / 2;
+const loungeDoorHeight = 2.1; // Viewer height pending elevation confirmation.
+box(ground,-2.537,0,-.08,8.615,4.77,.1,slab);
+// Sheet 11: the sink window is on the end wall. Enter from the veranda.
+windowWall(ground,loungeFrontX,0,7.615,true,[[6.385,7.385,1.1,2.1]]);
+windowWall(ground,loungeFrontX,0,4.77,false,[
+  [loungeDoorStart,loungeDoorStart+loungeDoorWidth,0,loungeDoorHeight],
+  [2.498,3.998,.6,2.1],
+]);
+windowWall(ground,5.848,0,4.77,false,[[.3,1.3,1.1,2.1],[3.4,4.4,1.1,2.1]]);
+wall(ground,-1.537,4.54,6.48,.23);
+const entrance = new T.Group();
+entrance.position.set(loungeFrontX+.115,0,loungeDoorStart);
+entrance.userData.inspect = {
+  title:'Lounge entrance',
+  detail:'1,500 mm double door from the veranda · Sheet 11',
+};
+ground.add(entrance);
+const entranceFrame = mat(0x343a3b);
+const jamb = .045;
+box(entrance,-.07,0,0,.14,jamb,loungeDoorHeight,entranceFrame);
+box(entrance,-.07,loungeDoorWidth-jamb,0,.14,jamb,loungeDoorHeight,entranceFrame);
+box(entrance,-.07,0,loungeDoorHeight-.07,.14,loungeDoorWidth,.07,entranceFrame);
+const entranceLeafWidth = (loungeDoorWidth-2*jamb)/2-.01;
+for (const side of [1,-1]) {
+  const hinge = new T.Group();
+  hinge.position.set(0,0,side===1?jamb:loungeDoorWidth-jamb);
+  hinge.rotation.y = side*Math.PI*.45;
+  entrance.add(hinge);
+  const edge = side===1?0:-entranceLeafWidth;
+  box(hinge,-.025,edge,.04,.05,entranceLeafWidth,loungeDoorHeight-.13,entranceFrame);
+  box(hinge,-.031,edge+.10,.40,.012,entranceLeafWidth-.20,1.32,glass);
+}
 // Stair rises toward rear landing; 18 risers, 17 goings. 3.2 m provisional rise reconciles slab level.
 for(let i=0;i<17;i++)box(ground,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab);
 const rail=mat(0x555e60);function rod(g,a,b,r=.025){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),rail);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m);}
@@ -93,7 +126,7 @@ $('stage').onchange=stage;stage();
 $('floor').onchange=()=>{ground.visible=$('floor').value!=='upper';upper.visible=$('floor').value!=='ground';roofs.visible=$('floor').value==='all';pressed('roof',roofs.visible)};
 $('roof').onclick=()=>{roofs.visible=!roofs.visible;guardRoof.visible=roofs.visible;pressed('roof',roofs.visible)};pressed('roof',true);
 $('night').onclick=()=>{night=!night;$('time').value=night?19:12;pressed('night',night);solar()};pressed('night',false);
-$('walk').onclick=()=>{walking=!walking;cameraTween=null;orbit.enabled=!walking;$('move').style.display=walking?'block':'none';pressed('walk',walking);$('hint').textContent=walking?'WASD / arrows · drag to look · free movement (no collisions)':'Drag to orbit · pinch or scroll to zoom · tap object to inspect';if(walking){let start=building.localToWorld(new T.Vector3(3,1.65,-4.5)),look=building.localToWorld(new T.Vector3(3,1.65,2));camera.position.copy(start);let dir=look.sub(start).normalize();yaw=Math.atan2(-dir.x,-dir.z);pitch=0}else glideTo(DEFAULT_CAM,DEFAULT_TARGET)};pressed('walk',false);
+$('walk').onclick=()=>{walking=!walking;cameraTween=null;orbit.enabled=!walking;$('move').style.display=walking?'block':'none';pressed('walk',walking);$('hint').textContent=walking?'WASD / arrows · drag to look · free movement (no collisions)':'Drag to orbit · pinch or scroll to zoom · tap object to inspect';if(walking){let start=building.localToWorld(new T.Vector3(loungeFrontX-3,1.65,loungeDoorCenter)),look=building.localToWorld(new T.Vector3(loungeFrontX+1,1.65,loungeDoorCenter));camera.position.copy(start);let dir=look.sub(start).normalize();yaw=Math.atan2(-dir.x,-dir.z);pitch=0}else glideTo(DEFAULT_CAM,DEFAULT_TARGET)};pressed('walk',false);
 $('plan').onclick=()=>{let p=building.localToWorld(new T.Vector3(4,0,7));glideTo(p.clone().add(new T.Vector3(0,32,.01)),p)};
 $('stairs').onclick=()=>{$('floor').value='ground';syncTabs();$('floor').onchange();let p=building.localToWorld(new T.Vector3(sx,1.5,sz+run/2));glideTo(p.clone().add(new T.Vector3(9,10,9)),p)};
 $('reset').textContent='Reset view';
