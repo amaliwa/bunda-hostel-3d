@@ -17,6 +17,12 @@ body.viewer-ready #panel,body.viewer-ready #showPanel{display:none!important}
 .viewer-tabs{padding:4px;border-radius:28px;background:#283b2712;margin-bottom:10px}
 .viewer-tabs button,.viewer-seasons button{border-radius:24px;padding:4px;white-space:nowrap}
 .viewer-tabs button[aria-pressed=true],.viewer-seasons button[aria-pressed=true]{background:#174536;color:#fff}
+.viewer-strip{display:flex;gap:5px;overflow-x:auto;overscroll-behavior-inline:contain;margin-bottom:8px;padding:2px;scrollbar-width:thin}
+.viewer-strip button{flex:none;min-height:40px;padding:4px 10px;border-radius:22px;border-color:#49634f35;background:#fff5;white-space:nowrap;font-size:13px}
+.viewer-strip button[aria-pressed=true]{background:#174536;color:#fff}
+.viewer-floors{background:#283b2712;border-radius:22px}
+.viewer-floors button{flex:1 0 auto}
+.viewer-glass button:disabled{opacity:.45;cursor:default}
 .viewer-cards{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .viewer-cards button{display:grid;place-items:center;align-content:center;gap:5px;min-height:70px;border:1px solid #476a5540;background:#fff6;border-radius:14px;padding:6px 3px}
 .viewer-cards button[aria-pressed=true]{background:#dce7dc;border-color:#58806c;color:#163d2f}

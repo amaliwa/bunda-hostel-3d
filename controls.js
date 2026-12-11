@@ -1,4 +1,4 @@
-export function mountViewerControls(container, {setLayers, setSunlight, resetScene}) {
+export function mountViewerControls(container, {setView, setSunlight, resetScene}) {
   const $ = id => document.getElementById(id);
   const iconPaths = {
     building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
@@ -20,13 +20,20 @@ export function mountViewerControls(container, {setLayers, setSunlight, resetSce
   const tabNames = [['building','building','Building'],['systems','electrical','Systems'],['sunlight','sun','Sunlight']];
   const card = (name,title) => `<button type="button" data-layer="${name}" aria-pressed="false">${icon(name)}<span>${title}</span></button>`;
   const solarMonths = [['Dec',-23.44],['Mar',0],['Jun',23.44],['Sep',0]];
+  const scopes = [['site','Whole Site'],['hostel','Hostel'],['gatehouse','Gatehouse'],['latrine','Pit Latrine'],['tank','Water Tank'],['fence','Fence']];
+  const floors = [['all','All Floors'],['foundation','Foundation'],['ground','Ground'],['first','First']];
+  const pills = (items,key) => items.map(([value,label])=>`<button type="button" data-${key}="${value}" aria-pressed="false"${value==='latrine'?' disabled aria-label="Pit Latrine (removed)" title="Pit latrine removed from the model"':''}>${label}</button>`).join('');
   dockUI.innerHTML = `
     <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
     <div id="viewer-content" class="viewer-dock-content">
       <div class="viewer-tabs" role="group" aria-label="Control category">
         ${tabNames.map(([id,glyph,title])=>`<button type="button" data-tab="${id}" aria-controls="viewer-${id}" aria-pressed="false">${icon(glyph)} ${title}</button>`).join('')}
       </div>
-      <div id="viewer-building" data-pane="building" class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
+      <div id="viewer-building" data-pane="building">
+        <div class="viewer-strip" role="group" aria-label="Structure">${pills(scopes,'scope')}</div>
+        <div class="viewer-strip viewer-floors" role="group" aria-label="Hostel floor" hidden>${pills(floors,'floor')}</div>
+        <div class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
+      </div>
       <div id="viewer-systems" data-pane="systems" hidden>
         <div class="viewer-cards">${card('plumbing','Plumbing')}${card('electrical','Electrical')}</div>
         <p id="viewer-xray" hidden>X-ray active · Concept routes</p>
@@ -41,15 +48,28 @@ export function mountViewerControls(container, {setLayers, setSunlight, resetSce
   container.append(header,dockUI);
 
 
-  const defaults = {walls:true,roof:true,appliances:true,plumbing:false,electrical:false};
-  const layers = {...defaults};
+  const defaults = {walls:true,roof:true,appliances:true};
+  const buildingLayers = new Map();
+  const systems = {plumbing:false,electrical:false};
+  let scope = 'site', floor = 'all';
   let month = 'Dec';
 
-
-  function syncLayers() {
-    $('viewer-xray').hidden = !setLayers(layers);
+  function currentLayers() {
+    const key = scope==='hostel'?`hostel:${floor}`:scope;
+    if (!buildingLayers.has(key)) buildingLayers.set(key,{...defaults});
+    return buildingLayers.get(key);
+  }
+  function syncLayers(focus=false) {
+    const layers = currentLayers();
+    const {xray,enabled} = setView({scope,floor,layers:{...layers,...systems},focus});
+    $('viewer-xray').hidden = !xray;
+    dockUI.querySelector('.viewer-floors').hidden = scope!=='hostel';
+    dockUI.querySelectorAll('[data-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.scope===scope)));
+    dockUI.querySelectorAll('[data-floor]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.floor===floor)));
     dockUI.querySelectorAll('[data-layer]').forEach(button=>{
-      button.setAttribute('aria-pressed',String(layers[button.dataset.layer]));
+      const key = button.dataset.layer;
+      button.disabled = !enabled.includes(key);
+      button.setAttribute('aria-pressed',String(!button.disabled && Boolean({...layers,...systems}[key])));
     });
   }
   const timeScrubber = $('viewer-time');
@@ -95,16 +115,25 @@ export function mountViewerControls(container, {setLayers, setSunlight, resetSce
   };
   dockUI.addEventListener('click',event=>{
     const button = event.target.closest('button');
-    if (!button) return;
-    const {tab,layer,month:solarMonth} = button.dataset;
+    if (!button || button.disabled) return;
+    const {tab,layer,scope:nextScope,floor:nextFloor,month:solarMonth} = button.dataset;
     if (tab) selectTab(tab);
-    if (layer) {layers[layer]=!layers[layer];syncLayers();}
+    if (nextScope && nextScope!==scope) {scope=nextScope;syncLayers(true);}
+    if (nextFloor && nextFloor!==floor) {floor=nextFloor;syncLayers(true);}
+    if (layer) {
+      const state = layer in systems?systems:currentLayers();
+      state[layer]=!state[layer];
+      syncLayers();
+    }
     if (solarMonth) {month=solarMonth;syncSunlight();}
   });
   timeScrubber.addEventListener('input',syncSunlight);
   $('dock-reset').onclick = () => {
     resetScene();
-    Object.assign(layers,defaults);
+    scope = 'site';
+    floor = 'all';
+    buildingLayers.clear();
+    Object.assign(systems,{plumbing:false,electrical:false});
     month = 'Dec';
     timeScrubber.value = 12;
     syncLayers();
@@ -115,4 +144,5 @@ export function mountViewerControls(container, {setLayers, setSunlight, resetSce
   syncLayers();
   syncSunlight();
   selectTab('building');
+  return { collapse:()=>collapseDock(true) };
 }

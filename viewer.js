@@ -6,7 +6,18 @@ const B=pts[1], A=pts[0], C=pts[2], D=pts[3];
 const unit=(a,b)=>{let d=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
 const u=unit(D,C),v=unit(D,A);const P=(x,z)=>[D[0]+u[0]*x+v[0]*z,D[1]+u[1]*x+v[1]*z];
 const L=6.375,W=3.96;const gateStart=5.5,gateWidth=4;const cd=unit(C,D);const G=d=>[C[0]+cd[0]*d,C[1]+cd[1]*d];
-line(scene,A,B,2.1,fence);line(scene,B,C,2.1,fence);line(scene,C,G(gateStart),2.1,fence);line(scene,G(gateStart+gateWidth),G(11),2.1,fence);line(scene,G(12.2),D,2.1,fence);line(scene,D,A,2.1,fence);
+const perimeterFence = new T.Group();
+scene.add(perimeterFence);
+line(perimeterFence,A,B,2.1,fence);
+line(perimeterFence,B,C,2.1,fence);
+line(perimeterFence,C,G(gateStart),2.1,fence);
+line(perimeterFence,G(gateStart+gateWidth),G(11),2.1,fence);
+line(perimeterFence,G(12.2),P(L,0),2.1,fence);
+line(perimeterFence,P(0,W),A,2.1,fence);
+const sharedGatehouseWalls = new T.Group();
+scene.add(sharedGatehouseWalls);
+line(sharedGatehouseWalls,D,P(L,0),2.1,fence);
+line(sharedGatehouseWalls,D,P(0,W),2.1,fence);
 // Two existing fence segments form the exterior walls. Add only their upper extensions.
 const guard=new T.Group();guard.userData.inspect={title:'Gatehouse',detail:'6.38 m × 3.96 m guard office and storage block'};scene.add(guard);const guardRoof=new T.Group();guard.add(guardRoof);
 function poly(g,points,y,m){let sh=new T.Shape();points.forEach((p,i)=>i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));sh.closePath();let mesh=new T.Mesh(new T.ShapeGeometry(sh),m);mesh.rotation.x=-Math.PI/2;mesh.position.y=y;g.add(mesh);return mesh;}
@@ -397,27 +408,72 @@ for (const group of electrical20.slice(0,2)) {
 }
 
 let xrayActive = false;
-function setViewerLayers(layers) {
-  const xray = layers.plumbing || layers.electrical;
+function setViewerView({scope,floor,layers,focus}) {
+  const site = scope==='site';
+  const hostel = site || scope==='hostel';
+  const allFloors = site || floor==='all';
+  const foundation = scope==='hostel' && floor==='foundation';
+  const gatehouse = site || scope==='gatehouse';
+  const tankScope = scope==='tank';
+  const fenceScope = scope==='fence';
+  const enabled = [];
+  if (site || (hostel && !foundation) || gatehouse || fenceScope) enabled.push('walls');
+  if ((hostel && allFloors) || gatehouse) enabled.push('roof');
+  if (hostel && !foundation) enabled.push('appliances','electrical');
+  if (hostel && allFloors) enabled.push('plumbing');
+  const pipesOn = enabled.includes('plumbing') && layers.plumbing;
+  const wiringOn = enabled.includes('electrical') && layers.electrical;
+  const xray = pipesOn || wiringOn;
+  building.visible = hostel;
+  ground.visible = hostel && !foundation && (allFloors || floor==='ground');
+  upper.visible = hostel && !foundation && (allFloors || floor==='first');
+  study.visible = foundation;
+  if (foundation) items.forEach((item,index)=>{item.g.visible=index<2;});
+  land.visible = soilBase.visible = !foundation;
+  context.visible = !foundation;
+  court.visible = !foundation;
+  guard.visible = gatehouse;
+  perimeterFence.visible = (site || fenceScope) && layers.walls;
+  sharedGatehouseWalls.visible = (gatehouse || fenceScope) && layers.walls;
+  for (const mesh of guard.children) if (mesh.material===fence) mesh.visible = layers.walls;
+  futureWater.visible = tankScope;
+  earlySite.visible = site || scope==='hostel' && !foundation;
+  labels.visible = site || fenceScope;
+  sandLabel.visible = site;
+  siteLabels.forEach(sprite=>{sprite.visible=site;});
   wallMeshes.forEach(mesh=>{mesh.visible=layers.walls;});
-  roofs.visible = guardRoof.visible = layers.roof;
+  roofs.visible = hostel && allFloors && layers.roof;
+  guardRoof.visible = gatehouse && layers.roof;
   fixtureGroups.forEach(group=>{group.visible=layers.appliances;});
-  $('plmode').value = layers.plumbing?'all':'off';
+  $('plmode').value = pipesOn?'all':'off';
   $('plmode').onchange();
-  electrical20.forEach(group=>{group.visible=layers.electrical;});
+  electrical20.forEach((group,index)=>{group.visible=wiringOn && (index<2 || allFloors);});
   if (xray!==xrayActive) {
     for (const [mesh,original] of originalMaterials) {
       mesh.material = xray?xrayMaterials.get(original):original;
     }
     xrayActive = xray;
   }
-  return xray;
+  if (focus) {
+    inspectCard.hidden = true;
+    if (site) glideTo(DEFAULT_CAM,DEFAULT_TARGET);
+    else if (fenceScope) $('top').click();
+    else {
+      const [gateX,gateZ] = P(L/2,W/2);
+      const target = scope==='hostel'
+        ? building.localToWorld(new T.Vector3(3.7,floor==='first'?3.2:0,7.23))
+        : tankScope?new T.Vector3(tx,2.5,tz):new T.Vector3(gateX,1.2,gateZ);
+      const offset = scope==='hostel'?new T.Vector3(-17,17,15):new T.Vector3(-9,9,8);
+      glideTo(target.clone().add(offset),target);
+    }
+  }
+  return {xray,enabled};
 }
 
 $('stage').value = 'finish';
 stage();
-mountViewerControls($('viewer-interface'), {
-  setLayers: setViewerLayers,
+const interfaceControls = mountViewerControls($('viewer-interface'), {
+  setView: setViewerView,
   setSunlight(declination, time) {
     $('season').value = declination;
     $('time').value = time;
@@ -429,4 +485,7 @@ mountViewerControls($('viewer-interface'), {
     inspectCard.hidden = true;
   },
 });
+for (const event of ['pointerdown','wheel']) {
+  renderer.domElement.addEventListener(event,interfaceControls.collapse,{passive:true});
+}
 document.body.classList.add('viewer-ready');
