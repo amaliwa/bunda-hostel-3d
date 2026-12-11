@@ -1,0 +1,118 @@
+export function mountViewerControls(container, {setLayers, setSunlight, resetScene}) {
+  const $ = id => document.getElementById(id);
+  const iconPaths = {
+    building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
+    reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
+    walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
+    roof:'m2 13 10-9 10 9M17 8V5h3v6',
+    appliances:'M5 3h14v18H5zM5 10h14m-4-4v2m0 5v3',
+    plumbing:'M6 3v5h7v7h6v6m-4-3h8M3 3h6',
+    electrical:'m13 2-9 12h7l-1 8 10-12h-7z',
+    sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconPaths[name]}"/></svg>`;
+  const header = document.createElement('header');
+  header.className = 'viewer-glass viewer-header';
+  header.innerHTML = `<span class="viewer-brand">${icon('building')} Bunda Hostel</span><button type="button" id="dock-reset" aria-label="Reset view" title="Reset view">${icon('reset')}</button>`;
+  const dockUI = document.createElement('section');
+  dockUI.className = 'viewer-glass viewer-dock';
+  dockUI.setAttribute('aria-label','Viewer controls');
+  const tabNames = [['building','building','Building'],['systems','electrical','Systems'],['sunlight','sun','Sunlight']];
+  const card = (name,title) => `<button type="button" data-layer="${name}" aria-pressed="false">${icon(name)}<span>${title}</span></button>`;
+  const solarMonths = [['Dec',-23.44],['Mar',0],['Jun',23.44],['Sep',0]];
+  dockUI.innerHTML = `
+    <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
+    <div id="viewer-content" class="viewer-dock-content">
+      <div class="viewer-tabs" role="group" aria-label="Control category">
+        ${tabNames.map(([id,glyph,title])=>`<button type="button" data-tab="${id}" aria-controls="viewer-${id}" aria-pressed="false">${icon(glyph)} ${title}</button>`).join('')}
+      </div>
+      <div id="viewer-building" data-pane="building" class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
+      <div id="viewer-systems" data-pane="systems" hidden>
+        <div class="viewer-cards">${card('plumbing','Plumbing')}${card('electrical','Electrical')}</div>
+        <p id="viewer-xray" hidden>X-ray active · Concept routes</p>
+      </div>
+      <div id="viewer-sunlight" data-pane="sunlight" hidden>
+        <div class="viewer-seasons" role="group" aria-label="Solar period">${solarMonths.map(([month])=>`<button type="button" data-month="${month}" aria-pressed="false">${month}</button>`).join('')}</div>
+        <div class="viewer-readout"><label for="viewer-time">Time of day</label><output id="viewer-clock" for="viewer-time"></output></div>
+        <input id="viewer-time" type="range" min="6" max="18" step=".25" value="12">
+        <p id="viewer-solar"></p>
+      </div>
+    </div>`;
+  container.append(header,dockUI);
+
+
+  const defaults = {walls:true,roof:true,appliances:true,plumbing:false,electrical:false};
+  const layers = {...defaults};
+  let month = 'Dec';
+
+
+  function syncLayers() {
+    $('viewer-xray').hidden = !setLayers(layers);
+    dockUI.querySelectorAll('[data-layer]').forEach(button=>{
+      button.setAttribute('aria-pressed',String(layers[button.dataset.layer]));
+    });
+  }
+  const timeScrubber = $('viewer-time');
+  function syncSunlight() {
+    const declination = solarMonths.find(([name])=>name===month)[1];
+    const minutes = Math.round(Number(timeScrubber.value)*60);
+    const time = `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
+    $('viewer-clock').textContent = time;
+    timeScrubber.setAttribute('aria-valuetext',time);
+    $('viewer-solar').textContent = setSunlight(declination,timeScrubber.value);
+    dockUI.querySelectorAll('[data-month]').forEach(button=>{
+      button.setAttribute('aria-pressed',String(button.dataset.month===month));
+    });
+  }
+  function selectTab(tab) {
+    dockUI.querySelectorAll('[data-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tab===tab)));
+    dockUI.querySelectorAll('[data-pane]').forEach(panel=>{panel.hidden=panel.dataset.pane!==tab;});
+  }
+  const grip = dockUI.querySelector('.viewer-grip');
+  function collapseDock(collapsed) {
+    dockUI.dataset.collapsed = String(collapsed);
+    grip.setAttribute('aria-expanded',String(!collapsed));
+    grip.setAttribute('aria-label',collapsed?'Expand controls':'Collapse controls');
+  }
+  let pressY = null;
+  let swiped = false;
+  grip.addEventListener('pointerdown',event=>{
+    pressY = event.clientY;
+    swiped = false;
+    grip.setPointerCapture(event.pointerId);
+  });
+  grip.addEventListener('pointerup',event=>{
+    if (pressY!==null && Math.abs(event.clientY-pressY)>25) {
+      swiped = true;
+      collapseDock(event.clientY>pressY);
+    }
+    pressY = null;
+  });
+  grip.addEventListener('pointercancel',()=>{pressY=null;swiped=false;});
+  grip.onclick = event => {
+    if (!swiped || event.detail===0) collapseDock(dockUI.dataset.collapsed!=='true');
+    swiped = false;
+  };
+  dockUI.addEventListener('click',event=>{
+    const button = event.target.closest('button');
+    if (!button) return;
+    const {tab,layer,month:solarMonth} = button.dataset;
+    if (tab) selectTab(tab);
+    if (layer) {layers[layer]=!layers[layer];syncLayers();}
+    if (solarMonth) {month=solarMonth;syncSunlight();}
+  });
+  timeScrubber.addEventListener('input',syncSunlight);
+  $('dock-reset').onclick = () => {
+    resetScene();
+    Object.assign(layers,defaults);
+    month = 'Dec';
+    timeScrubber.value = 12;
+    syncLayers();
+    syncSunlight();
+    selectTab('building');
+    collapseDock(false);
+  };
+  syncLayers();
+  syncSunlight();
+  selectTab('building');
+}

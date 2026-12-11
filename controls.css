@@ -1,4 +1,6 @@
 body{overflow:hidden}
+#viewer-viewport{position:fixed;inset:0;overflow:hidden}
+#viewer-viewport canvas{display:block;width:100%;height:100%;touch-action:none}
 body.viewer-ready #panel,body.viewer-ready #showPanel{display:none!important}
 .viewer-glass{position:fixed;left:50%;transform:translateX(-50%);z-index:15;box-sizing:border-box;border:1px solid #fff9;background:#f7f4ebed;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 26px #1c31262b;color:#23362e}
 .viewer-header{top:max(12px,env(safe-area-inset-top));width:min(540px,calc(100% - 24px));padding:7px 10px 7px 13px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;background:#f1f5f6ed}
