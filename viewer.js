@@ -361,24 +361,61 @@ function trough20(g,x,z){let m=slab;box(g,x,z,.1,.15,.58,.65,m);box(g,x+2.25,z,.
 for(const [parent,rgp,up] of [[ground,roomGround17,false],[upper,roomUpper17,true]]){let fg=new T.Group();parent.add(fg);fixtureGroups.push(fg);let start=up?Z+4.885+.23:Z+1.885+.23+2.77+.23;let usable=end-.23-start;let step=up?usable/4:1.115;for(let i=0;i<4;i++){let z=start+(i+.5)*step;roomTag(rgp,(i<2?'Shower '+(i+1):'WC '+(i-1)),8.55,z,.95);if(i<2)shower(fg,9.18,z);else wc(fg,9.15,z);}for(let z of (up?[11.45,11.95]:[13.05,13.65]))basin(fg,6.58,z);box(fg,6.32,up?11.2:12.8,1.15,.035,1.15,.65,mirror20);if(!up){trough20(fg,7.1,6.92);trough20(fg,7.1,8.86);}}
 $('roomtoggle').setAttribute('aria-pressed','true');$('fixturetoggle').setAttribute('aria-pressed','true');$('roomtoggle').onclick=()=>{let v=!roomGroups[0].visible;roomGroups.forEach(g=>g.visible=v);$('roomtoggle').textContent='Rooms: '+(v?'on':'off');pressed('roomtoggle',v)};$('fixturetoggle').onclick=()=>{let v=!fixtureGroups[0].visible;fixtureGroups.forEach(g=>g.visible=v);$('fixturetoggle').textContent='Fittings: '+(v?'on':'off');pressed('fixturetoggle',v)};
 
-const earlySite=new T.Group(),futureWater=new T.Group();earlySite.userData.inspect={title:'Early site works',detail:'Fence and provisional water point'};futureWater.userData.inspect={title:'Future water system',detail:'Reserved tank and distribution structure concept'};scene.add(earlySite,futureWater);
-// Candidate locations only: not approved for drilling or excavation.
-// Locate the candidate beside the laundry using the default lease alignment.
+const earlySite = new T.Group();
+earlySite.userData.inspect = {title:'Early site works',detail:'Gate lighting concept'};
+scene.add(earlySite);
+
+function alignedServiceGroup() {
+  const group = new T.Group();
+  group.position.set(D[0],0,D[1]);
+  group.rotation.y = -Math.atan2(v[1],v[0]);
+  scene.add(group);
+  return group;
+}
+
+// Service equipment uses the same D–A axes as the hostel's default placement.
+const futureWater = alignedServiceGroup();
+futureWater.userData.inspect = {title:'Future water system',detail:'Provisional water tank and borehole beside the laundry'};
 const waterAlong = hostelSite.along + 11.7;
-const waterInward = hostelSite.inward + 7.6;
-const [bx,bz] = sitePoint(waterAlong,waterInward);
-box(earlySite,bx-.65,bz-.65,0,1.3,1.3,.16,slab);box(earlySite,bx-.10,bz-.10,.16,.20,.20,1.01,metal);line(earlySite,[bx,bz],[bx+.48,bz],.08,metal,1.1,.08);line(earlySite,[bx,bz],[bx-.45,bz],.07,metal,.9,.07);
-// The provisional pit latrine has been removed pending a new location.
+const dryingInward = hostelSite.inward + 7.6;
+const tankInward = dryingInward + 4.5;
+const boreholeInward = tankInward + 2.1;
+const [tx,tz] = sitePoint(waterAlong,tankInward);
+const [bx,bz] = sitePoint(waterAlong,boreholeInward);
+
+for (const x of [waterAlong-1,waterAlong+1]) {
+  for (const z of [tankInward-1,tankInward+1]) box(futureWater,x-.06,z-.06,0,.12,.12,5,metal);
+}
+box(futureWater,waterAlong-1.15,tankInward-1.15,4.95,2.3,2.3,.15,metal);
+const tank = new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303f38));
+tank.position.set(waterAlong,5.925,tankInward);
+futureWater.add(tank,label('Future water tank',waterAlong,tankInward,7));
+
+const borehole = new T.Group();
+borehole.position.set(waterAlong,0,boreholeInward);
+borehole.userData.inspect = {title:'Chitsime borehole',detail:'Provisional borehole beside the future water tank'};
+futureWater.add(borehole);
+box(borehole,-.6,-.55,0,1.2,1.1,.16,slab);
 const boreholeHead = new T.Mesh(new T.CylinderGeometry(.16,.16,.16,16),metal);
-boreholeHead.position.set(bx,.20,bz);
-boreholeHead.userData.inspect = {title:'Chitsime borehole',detail:'Provisional borehole near the laundry and future tank.'};
-earlySite.add(boreholeHead);
-const waterLabel=label('Chitsime borehole (provisional)',bx,bz,1.6);
-waterLabel.userData.inspect.detail = boreholeHead.userData.inspect.detail;
-earlySite.add(waterLabel);
+boreholeHead.position.y = .23;
+borehole.add(boreholeHead);
+box(borehole,-.08,-.08,.24,.16,.16,.87,metal);
+line(borehole,[0,0],[.44,0],.07,metal,1.04,.07);
+line(borehole,[0,0],[-.39,0],.065,metal,.84,.065);
+borehole.add(label('Chitsime borehole',0,0,1.45));
+
+const clotheslines = alignedServiceGroup();
+clotheslines.userData.inspect = {title:'Laundry clotheslines',detail:'Two posts with three parallel drying wires'};
+const dryingAlong = waterAlong-.35;
+const postEnds = [dryingInward-1.55,dryingInward+1.55];
+for (const z of postEnds) {
+  box(clotheslines,dryingAlong-.055,z-.055,0,.11,.11,2,metal);
+  line(clotheslines,[dryingAlong-.44,z],[dryingAlong+.44,z],.055,metal,1.93,.055);
+}
+for (const x of [dryingAlong-.37,dryingAlong,dryingAlong+.37]) {
+  line(clotheslines,[x,postEnds[0]],[x,postEnds[1]],.016,metal,1.985,.016);
+}
 $('sitephase').options[0].textContent='1 · Fence & water';
-const [tx,tz] = sitePoint(waterAlong,waterInward+4.5);
-for(let x of [tx-1,tx+1])for(let z of [tz-1,tz+1])box(futureWater,x,z,0,.12,.12,5,metal);box(futureWater,tx-1.15,tz-1.15,4.95,2.3,2.3,.15,metal);let tank=new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303c38));tank.position.set(tx,5.925,tz);futureWater.add(tank);let tl=label('Future water tank',tx,tz,7);futureWater.add(tl);
 const siteLabels=labelItems.filter(a=>a.sp.material.map&&a.sp.position.y===3.2).map(a=>a.sp);
 function sitePhase(){let n=Number($('sitephase').value);building.visible=n>=3;guard.visible=n>=2;siteLabels.forEach(o=>o.visible=n>=2);futureWater.visible=n===4;}
 $('sitephase').onchange=sitePhase;sitePhase();
@@ -561,6 +598,7 @@ function setViewerView({scope,floor,layers,focus}) {
   sharedGatehouseWalls.visible = (gatehouse || fenceScope) && layers.walls;
   for (const mesh of guard.children) if (mesh.material===fence) mesh.visible = layers.walls;
   futureWater.visible = site || tankScope;
+  clotheslines.visible = site || (scope==='hostel' && !foundation);
   earlySite.visible = site || tankScope || scope==='hostel' && !foundation;
   showParking(site);
   labels.visible = site || fenceScope;
