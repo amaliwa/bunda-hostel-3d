@@ -65,10 +65,7 @@ line(scene,[-51,6],[-39,-13],.03,earth,-.01,5);
 // Continuous forecourt, clipped to surveyed boundary in building-local coordinates.
 const entry=G(gateStart+gateWidth/2);const court=new T.Group();scene.add(court);
 const sandCanvas=document.createElement('canvas');sandCanvas.width=sandCanvas.height=256;const pc=sandCanvas.getContext('2d');pc.fillStyle='#c4a477';pc.fillRect(0,0,256,256);let seed=42;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}for(let i=0;i<19000;i++){let v=rnd();pc.fillStyle=v<.45?'rgba(112,83,48,.13)':v<.8?'rgba(244,218,169,.24)':'rgba(166,128,79,.18)';pc.fillRect(rnd()*256,rnd()*256,1+rnd()*2,1+rnd()*2);}const tex=new T.CanvasTexture(sandCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;const courtMat=new T.MeshStandardMaterial({map:tex,roughness:1});
-function clipBand(poly,axis,k,keep){let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],da=keep*(a[axis]-k),db=keep*(b[axis]-k);if(da>=0)out.push(a);if((da>=0)!=(db>=0)){let t=da/(da-db);out.push(a.map((v,j)=>v+(b[j]-v)*t))}}return out;}
-const vergeMaterial = mat(0x9a9890);
 const grassRise = .10;
-const parkingApronDepth = 5;
 const sandLevel = .035;
 // Subtract a convex cutout from each piece of turf, keeping the outside strips.
 function subtractSiteCut(subject,cut) {
@@ -115,25 +112,35 @@ function rebuildCourt() {
     const point = building.localToWorld(new T.Vector3(x,0,z));
     return [point.x,point.z];
   };
-  const [targetX,targetZ] = sitePoint(21,9);
-  const dx=targetX-entry[0], dz=targetZ-entry[1], length=Math.hypot(dx,dz);
-  const roadPoint = (along,across)=>[
-    entry[0]+(dx*along-dz*across)/length,
-    entry[1]+(dz*along+dx*across)/length,
+
+  // The forecourt is rectangular in survey coordinates. A straight gate throat
+  // joins one edge, so the entire sand surface has a single continuous outline.
+  const apron = {left:10.8,right:22.563,near:.55,far:16.56};
+  const toSite = ([x,z]) => [
+    (x-D[0])*v[0]+(z-D[1])*v[1],
+    -(x-D[0])*v[1]+(z-D[1])*v[0],
   ];
-  const drive = plotRectangle(roadPoint,0,-1.8,length,3.6);
-  const parkingPad = plotRectangle(sitePoint,parkingBay.x,parkingBay.z,parkingBay.width*parkingBay.count,parkingBay.length+parkingApronDepth);
-  const forecourt = plotRectangle(localToPlot,-7,0,4.463,14.46);
-  const sandPatches = [drive,parkingPad,forecourt];
-  sandPatches.forEach((points,index)=>{
-    const mesh = poly(court,points,sandLevel+index*.001,courtMat);
-    const uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position;
-    for (let i=0;i<uv.count;i++) uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);
-    uv.needsUpdate = true;
-    mesh.receiveShadow = true;
-  });
+  const mouth = [toSite(G(gateStart+.2)),toSite(G(gateStart+gateWidth-.2))]
+    .sort((a,b)=>a[1]-b[1]);
+  const middle = mouth[0].map((value,i)=>(value+mouth[1][i])/2);
+  const slope = (9-middle[1])/(apron.left-middle[0]);
+  const joint = mouth.map(([x,z])=>[apron.left,z+slope*(apron.left-x)]);
+  const outline = [
+    [apron.left,apron.near],[apron.right,apron.near],
+    [apron.right,apron.far],[apron.left,apron.far],
+    joint[1],mouth[1],mouth[0],joint[0],
+  ].map(([x,z])=>sitePoint(x,z));
+  const surface = poly(court,outline,sandLevel,courtMat);
+  const uv = surface.geometry.attributes.uv;
+  const pos = surface.geometry.attributes.position;
+  for (let i=0;i<uv.count;i++) uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);
+  uv.needsUpdate = true;
+  surface.receiveShadow = true;
+
+  // Cut the raised lawn with two convex pieces that share the apron entrance.
   const turfCuts = [
-    ...sandPatches,
+    plotRectangle(sitePoint,apron.left,apron.near,apron.right-apron.left,apron.far-apron.near),
+    [mouth[0],joint[0],joint[1],mouth[1]].map(([x,z])=>sitePoint(x,z)),
     plotRectangle(P,0,0,L,W),
     plotRectangle(localToPlot,-2.537,0,8.615,4.77),
     plotRectangle(localToPlot,0,4.77,6.075,9.69),
@@ -142,30 +149,15 @@ function rebuildCourt() {
   let turf = [pts];
   for (const cut of turfCuts) turf=turf.flatMap(piece=>subtractSiteCut(piece,cut));
   const turfShapes = turf.map(piece=>{
-    const surface = new T.Shape();
-    piece.forEach(([x,z],i)=>i?surface.lineTo(x,-z):surface.moveTo(x,-z));
-    return surface;
+    const shape = new T.Shape();
+    piece.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));
+    return shape;
   });
   land.geometry.dispose();
   land.geometry = new T.ShapeGeometry(turfShapes);
   land.position.y = sandLevel+grassRise;
-  // The verge blocks stop at openings where the sandy surfaces join.
-  const nearTurf = (x,z)=>turf.some(piece=>piece.every(([px,pz],i)=>{
-    const [qx,qz]=piece[(i+1)%piece.length];
-    return (qx-px)*(z-pz)-(qz-pz)*(x-px)>=-1e-6;
-  }));
-  for (const outline of [drive,parkingPad]) outline.forEach(([x,z],i)=>{
-    if (outline===drive && i===3) return; // Main Gate opening
-    const [qx,qz]=outline[(i+1)%outline.length];
-    const vx=qx-x, vz=qz-z, span=Math.hypot(vx,vz);
-    const count=Math.ceil(span/.45);
-    for (let j=0;j<count;j++) {
-      const mid=(j+.5)/count;
-      if (!nearTurf(x+vx*mid+.1*vz/span,z+vz*mid-.1*vx/span)) continue;
-      const start=(j+.025)/count, end=(j+.975)/count;
-      line(court,[x+vx*start,z+vz*start],[x+vx*end,z+vz*end],grassRise,vergeMaterial,sandLevel,.12);
-    }
-  });
+  const [labelX,labelZ] = sitePoint(17.1,11);
+  sandLabel.position.set(labelX,.25,labelZ);
 }
 const building=new T.Group();building.position.set(-18,0,12);scene.add(building);const ground=new T.Group(),upper=new T.Group(),roofs=new T.Group();building.add(ground,upper,roofs);upper.position.y=3.2;
 // Plan axes follow PDF page 11: lounge above bedroom wing, service wing on right.
@@ -276,7 +268,7 @@ const DEFAULT_CAM=new T.Vector3(45,42,53),DEFAULT_TARGET=new T.Vector3(-20,0,14)
 function pressed(id,on){let el=$(id);if(el)el.setAttribute('aria-pressed',String(!!on));}
 function stopWalking(){walking=false;orbit.enabled=true;$('move').style.display='none';pressed('walk',false);}
 function glideTo(position,target,duration=.45){stopWalking();cameraTween={fromPos:camera.position.clone(),toPos:position.clone(),fromTarget:orbit.target.clone(),toTarget:target.clone(),elapsed:0,duration};}
-function orient(){pivot.rotation.y=(90-Number($('orientation').value))*Math.PI/180;rebuildCourt();let q=building.localToWorld(new T.Vector3(-5,0,7));sandLabel.position.set(q.x,.25,q.z);}
+function orient(){pivot.rotation.y=(90-Number($('orientation').value))*Math.PI/180;rebuildCourt();}
 function solar(){let h=Number($('time').value),r=Math.PI/180,lat=-14.2*r,d=Number($('season').value)*r,H=(h-12)*15*r;let east=-Math.cos(d)*Math.sin(H),north=Math.sin(d)*Math.cos(lat)-Math.cos(d)*Math.sin(lat)*Math.cos(H),up=Math.sin(lat)*Math.sin(d)+Math.cos(lat)*Math.cos(d)*Math.cos(H);let az=(Math.atan2(east,north)/r+360)%360;sun.position.set(-20+east*100,up*100,15-north*100);sun.intensity=up>0?2:0;ambient.intensity=up>0?1.3:.35;scene.background.set(up>0?0xdce4e8:0x152337);$('solar').textContent='Solar '+h.toFixed(2)+' h · elevation '+(Math.asin(up)/r).toFixed(1)+'° · azimuth '+az.toFixed(0)+'°';}
 $('orientation').onchange=orient;$('season').onchange=solar;$('time').oninput=solar;orient();solar();
 $('top').onclick=()=>glideTo(new T.Vector3(-20,125,15.01),new T.Vector3(-20,0,15));
@@ -449,13 +441,9 @@ parking.position.set(D[0],0,D[1]);
 parking.rotation.y = -Math.atan2(v[1],v[0]);
 scene.add(parking);
 const bay = parkingBay;
-const marking = mat(0xeee9db);
 const tyre = mat(0x292b2a);
 const headlights = mat(0xefead2);
 const cars = [0x426077,0xd6d7d2,0x775342];
-for (let i=0;i<=bay.count;i++) {
-  box(parking,bay.x+i*bay.width,bay.z,.039,.055,bay.length,.008,marking);
-}
 for (const [index,color] of cars.entries()) {
   const car = new T.Group();
   car.position.set(bay.x+index*bay.width+.42,.042,bay.z+bay.length-.4);
@@ -473,7 +461,6 @@ for (const [index,color] of cars.entries()) {
     car.add(wheel);
   }
 }
-dimensionLabel(parking,'Parking concept',bay.x+bay.width*bay.count/2,bay.z+bay.length+.8);
 const parkingButton = document.createElement('button');
 parkingButton.type = 'button';
 parkingButton.textContent = 'Parking';
