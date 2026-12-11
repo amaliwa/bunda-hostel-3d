@@ -67,6 +67,9 @@ const entry=G(gateStart+gateWidth/2);const court=new T.Group();scene.add(court);
 const sandCanvas=document.createElement('canvas');sandCanvas.width=sandCanvas.height=256;const pc=sandCanvas.getContext('2d');pc.fillStyle='#c4a477';pc.fillRect(0,0,256,256);let seed=42;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}for(let i=0;i<19000;i++){let v=rnd();pc.fillStyle=v<.45?'rgba(112,83,48,.13)':v<.8?'rgba(244,218,169,.24)':'rgba(166,128,79,.18)';pc.fillRect(rnd()*256,rnd()*256,1+rnd()*2,1+rnd()*2);}const tex=new T.CanvasTexture(sandCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;const courtMat=new T.MeshStandardMaterial({map:tex,roughness:1});
 const grassRise = .10;
 const sandLevel = .035;
+const verandaRiser = .15;
+const verandaFloorLevel = sandLevel + 2*verandaRiser;
+const hostelLift = verandaFloorLevel - .02; // Existing veranda slab top is local +.02 m.
 // Subtract a convex cutout from each piece of turf, keeping the outside strips.
 function subtractSiteCut(subject,cut) {
   let remainder = subject;
@@ -122,9 +125,8 @@ function rebuildCourt() {
   ];
   const mouth = [toSite(G(gateStart+.2)),toSite(G(gateStart+gateWidth-.2))]
     .sort((a,b)=>a[1]-b[1]);
-  const middle = mouth[0].map((value,i)=>(value+mouth[1][i])/2);
-  const slope = (9-middle[1])/(apron.left-middle[0]);
-  const joint = mouth.map(([x,z])=>[apron.left,z+slope*(apron.left-x)]);
+  // Run both edges parallel to D–A, the hostel's long axis.
+  const joint = mouth.map(([,z])=>[apron.left,z]);
   const outline = [
     [apron.left,apron.near],[apron.right,apron.near],
     [apron.right,apron.far],[apron.left,apron.far],
@@ -191,6 +193,12 @@ const loungeFrontX = -1.537;
 const loungeDoorStart = .23;
 const loungeDoorWidth = 1.5;
 const loungeDoorCenter = loungeDoorStart + loungeDoorWidth / 2;
+// Two 150 mm rises: from the low apron to the tread, then to the veranda slab.
+const entryTread = box(ground,-2.887,loungeDoorCenter-.8,sandLevel-hostelLift,.35,1.6,verandaRiser,slab);
+entryTread.userData.inspect = {title:'Veranda steps',detail:'Two 150 mm modeled rises from Open Space to the veranda'};
+for (const [x,z,w,d] of [[-2.537,0,8.615,4.77],[0,4.77,6.075,9.69],[6.075,6.655,3.848,7.805]]) {
+  box(ground,x,z,-hostelLift,w,d,hostelLift-.08,slab);
+}
 const loungeDoorHeight = 2.1; // Viewer height pending elevation confirmation.
 box(ground,-2.537,0,-.08,8.615,4.77,.1,slab);
 // Sheet 11: the sink window is on the end wall. Enter from the veranda.
@@ -260,7 +268,7 @@ pivot.add(building);
 // Reflect across the hostel's long axis to put the corridor end beside D–A.
 // The local X axis still points from D toward A, so the veranda faces C–D.
 building.scale.z = -1;
-building.position.set(-planCenter.x,0,planCenter.z);
+building.position.set(-planCenter.x,hostelLift,planCenter.z);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:240});sun.shadow.bias=-.0004;sun.target.position.set(-20,0,15);scene.add(sun.target);scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
 let walking=false,night=false,fastWalk=false,keys={},yaw=0,pitch=0,drag=null,level=0,cameraTween=null;
 const $=id=>document.getElementById(id);
