@@ -30,6 +30,9 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   dockUI.innerHTML = `
     <button type="button" class="viewer-grip" aria-expanded="true" aria-controls="viewer-content"><span>Hide controls</span>${icon('chevron')}</button>
     <div class="viewer-overview" role="group" aria-label="Main views">${pills(overviewViews,'view')}</div>
+    <div class="viewer-extension-quick" id="viewer-extension-row">
+      <button type="button" id="viewer-extension" aria-pressed="false">Extension option</button>
+    </div>
     <div id="viewer-content" class="viewer-dock-content">
       <div class="viewer-dock-inner">
       <div class="viewer-tabs" role="group" aria-label="Control category">
@@ -37,9 +40,6 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
       </div>
       <div id="viewer-building" data-pane="building">
         <div class="viewer-strip" role="group" aria-label="Structure">${pills(scopes,'scope')}</div>
-        <div class="viewer-strip" id="viewer-extension-row">
-          <button type="button" id="viewer-extension" aria-pressed="false">Extension option</button>
-        </div>
         <p id="viewer-extension-note" hidden>Concept · One extra bedroom per floor and a shifted stair</p>
         <div class="viewer-strip viewer-floors" role="group" aria-label="Hostel floor" hidden>${pills(floors,'floor')}</div>
         <div class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
