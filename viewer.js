@@ -9,7 +9,7 @@ const sitePoint = (along,inward) => [
   D[0]+v[0]*along-v[1]*inward,
   D[1]+v[1]*along+v[0]*inward,
 ];
-const parkingBay = {x:14,z:11,length:5,width:2.6,count:3};
+const parkingBay = {x:11.7,z:.9,length:5,width:2.6,count:3};
 const L=6.375,W=3.96;const gateStart=5.5,gateWidth=4;const cd=unit(C,D);const G=d=>[C[0]+cd[0]*d,C[1]+cd[1]*d];
 const perimeterFence = new T.Group();
 scene.add(perimeterFence);
@@ -66,9 +66,106 @@ line(scene,[-51,6],[-39,-13],.03,earth,-.01,5);
 const entry=G(gateStart+gateWidth/2);const court=new T.Group();scene.add(court);
 const sandCanvas=document.createElement('canvas');sandCanvas.width=sandCanvas.height=256;const pc=sandCanvas.getContext('2d');pc.fillStyle='#c4a477';pc.fillRect(0,0,256,256);let seed=42;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}for(let i=0;i<19000;i++){let v=rnd();pc.fillStyle=v<.45?'rgba(112,83,48,.13)':v<.8?'rgba(244,218,169,.24)':'rgba(166,128,79,.18)';pc.fillRect(rnd()*256,rnd()*256,1+rnd()*2,1+rnd()*2);}const tex=new T.CanvasTexture(sandCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;const courtMat=new T.MeshStandardMaterial({map:tex,roughness:1});
 function clipBand(poly,axis,k,keep){let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],da=keep*(a[axis]-k),db=keep*(b[axis]-k);if(da>=0)out.push(a);if((da>=0)!=(db>=0)){let t=da/(da-db);out.push(a.map((v,j)=>v+(b[j]-v)*t))}}return out;}
-function rebuildCourt(){for(const child of court.children)child.geometry.dispose();court.clear();building.updateMatrixWorld(true);let local=pts.map(p=>{let q=building.worldToLocal(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let band=clipBand(clipBand(clipBand(clipBand(local,0,-7,1),0,-2.537,-1),1,0,1),1,14.46,-1);if(band.length>=3){let world=band.map(p=>{let q=building.localToWorld(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let mesh=poly(court,world,.035,courtMat);let uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);uv.needsUpdate=true;mesh.receiveShadow=true;}const [parkingX,parkingZ] = sitePoint(parkingBay.x+.2,parkingBay.z+parkingBay.width*parkingBay.count/2);
-  const driveway = line(court,entry,[parkingX,parkingZ],.025,courtMat,.006,3.6);
-  driveway.receiveShadow = true;
+const vergeMaterial = mat(0x9a9890);
+const grassRise = .10;
+const parkingApronDepth = 5;
+const sandLevel = .035;
+// Subtract a convex cutout from each piece of turf, keeping the outside strips.
+function subtractSiteCut(subject,cut) {
+  let remainder = subject;
+  const outside = [];
+  const area = cut.reduce((sum,[x,z],i)=>{
+    const [nx,nz] = cut[(i+1)%cut.length];
+    return sum+x*nz-z*nx;
+  },0);
+  const sign = Math.sign(area);
+  const sides = cut.map(([x,z],i)=>{
+    const [nx,nz] = cut[(i+1)%cut.length];
+    return ([px,pz])=>sign*((nx-x)*(pz-z)-(nz-z)*(px-x));
+  });
+  function trim(polygon,distance) {
+    const next = [];
+    for (let i=0;i<polygon.length;i++) {
+      const a = polygon[i], b = polygon[(i+1)%polygon.length];
+      const da = distance(a), db = distance(b);
+      if (da>=0) next.push(a);
+      if ((da>=0)!==(db>=0)) {
+        const t=da/(da-db);
+        next.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+      }
+    }
+    return next;
+  }
+  for (const side of sides) {
+    const piece = trim(remainder,point=>-side(point));
+    if (piece.length>=3) outside.push(piece);
+    remainder = trim(remainder,side);
+    if (remainder.length<3) break;
+  }
+  return outside;
+}
+function plotRectangle(transform,x,z,w,d) {
+  return [[x,z],[x+w,z],[x+w,z+d],[x,z+d]].map(([a,b])=>transform(a,b));
+}
+function rebuildCourt() {
+  for (const child of court.children) child.geometry.dispose();
+  court.clear();
+  building.updateMatrixWorld(true);
+  const localToPlot = (x,z) => {
+    const point = building.localToWorld(new T.Vector3(x,0,z));
+    return [point.x,point.z];
+  };
+  const [targetX,targetZ] = sitePoint(21,9);
+  const dx=targetX-entry[0], dz=targetZ-entry[1], length=Math.hypot(dx,dz);
+  const roadPoint = (along,across)=>[
+    entry[0]+(dx*along-dz*across)/length,
+    entry[1]+(dz*along+dx*across)/length,
+  ];
+  const drive = plotRectangle(roadPoint,0,-1.8,length,3.6);
+  const parkingPad = plotRectangle(sitePoint,parkingBay.x,parkingBay.z,parkingBay.width*parkingBay.count,parkingBay.length+parkingApronDepth);
+  const forecourt = plotRectangle(localToPlot,-7,0,4.463,14.46);
+  const sandPatches = [drive,parkingPad,forecourt];
+  sandPatches.forEach((points,index)=>{
+    const mesh = poly(court,points,sandLevel+index*.001,courtMat);
+    const uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position;
+    for (let i=0;i<uv.count;i++) uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);
+    uv.needsUpdate = true;
+    mesh.receiveShadow = true;
+  });
+  const turfCuts = [
+    ...sandPatches,
+    plotRectangle(P,0,0,L,W),
+    plotRectangle(localToPlot,-2.537,0,8.615,4.77),
+    plotRectangle(localToPlot,0,4.77,6.075,9.69),
+    plotRectangle(localToPlot,6.075,6.655,3.848,7.805),
+  ];
+  let turf = [pts];
+  for (const cut of turfCuts) turf=turf.flatMap(piece=>subtractSiteCut(piece,cut));
+  const turfShapes = turf.map(piece=>{
+    const surface = new T.Shape();
+    piece.forEach(([x,z],i)=>i?surface.lineTo(x,-z):surface.moveTo(x,-z));
+    return surface;
+  });
+  land.geometry.dispose();
+  land.geometry = new T.ShapeGeometry(turfShapes);
+  land.position.y = sandLevel+grassRise;
+  // The verge blocks stop at openings where the sandy surfaces join.
+  const nearTurf = (x,z)=>turf.some(piece=>piece.every(([px,pz],i)=>{
+    const [qx,qz]=piece[(i+1)%piece.length];
+    return (qx-px)*(z-pz)-(qz-pz)*(x-px)>=-1e-6;
+  }));
+  for (const outline of [drive,parkingPad]) outline.forEach(([x,z],i)=>{
+    if (outline===drive && i===3) return; // Main Gate opening
+    const [qx,qz]=outline[(i+1)%outline.length];
+    const vx=qx-x, vz=qz-z, span=Math.hypot(vx,vz);
+    const count=Math.ceil(span/.45);
+    for (let j=0;j<count;j++) {
+      const mid=(j+.5)/count;
+      if (!nearTurf(x+vx*mid+.1*vz/span,z+vz*mid-.1*vx/span)) continue;
+      const start=(j+.025)/count, end=(j+.975)/count;
+      line(court,[x+vx*start,z+vz*start],[x+vx*end,z+vz*end],grassRise,vergeMaterial,sandLevel,.12);
+    }
+  });
 }
 const building=new T.Group();building.position.set(-18,0,12);scene.add(building);const ground=new T.Group(),upper=new T.Group(),roofs=new T.Group();building.add(ground,upper,roofs);upper.position.y=3.2;
 // Plan axes follow PDF page 11: lounge above bedroom wing, service wing on right.
@@ -278,7 +375,7 @@ const earlySite=new T.Group(),futureWater=new T.Group();earlySite.userData.inspe
 const waterAlong = hostelSite.along + 11.7;
 const waterInward = hostelSite.inward + 7.6;
 const [bx,bz] = sitePoint(waterAlong,waterInward);
-box(earlySite,bx-.65,bz-.65,0,1.3,1.3,.12,slab);box(earlySite,bx-.10,bz-.10,.12,.20,.20,1.05,metal);line(earlySite,[bx,bz],[bx+.48,bz],.08,metal,1.1,.08);line(earlySite,[bx,bz],[bx-.45,bz],.07,metal,.9,.07);
+box(earlySite,bx-.65,bz-.65,0,1.3,1.3,.16,slab);box(earlySite,bx-.10,bz-.10,.16,.20,.20,1.01,metal);line(earlySite,[bx,bz],[bx+.48,bz],.08,metal,1.1,.08);line(earlySite,[bx,bz],[bx-.45,bz],.07,metal,.9,.07);
 // The provisional pit latrine has been removed pending a new location.
 const boreholeHead = new T.Mesh(new T.CylinderGeometry(.16,.16,.16,16),metal);
 boreholeHead.position.set(bx,.20,bz);
@@ -353,21 +450,22 @@ parking.rotation.y = -Math.atan2(v[1],v[0]);
 scene.add(parking);
 const bay = parkingBay;
 const marking = mat(0xeee9db);
-const parkingSurface = courtMat;
 const tyre = mat(0x292b2a);
+const headlights = mat(0xefead2);
 const cars = [0x426077,0xd6d7d2,0x775342];
-box(parking,bay.x,bay.z,.033,bay.length,bay.width*bay.count,.025,parkingSurface);
 for (let i=0;i<=bay.count;i++) {
-  box(parking,bay.x,bay.z+i*bay.width,.059,bay.length,.055,.008,marking);
+  box(parking,bay.x+i*bay.width,bay.z,.039,.055,bay.length,.008,marking);
 }
 for (const [index,color] of cars.entries()) {
   const car = new T.Group();
-  car.position.set(bay.x+.4,.06,bay.z+index*bay.width+.42);
+  car.position.set(bay.x+index*bay.width+.42,.042,bay.z+bay.length-.4);
+  car.rotation.y = Math.PI/2;
   parking.add(car);
   const body = mat(color);
   box(car,0,0,.30,4.15,1.76,.60,body);
   box(car,1.05,.09,.88,2.02,1.58,.40,glass);
   box(car,1.20,.06,1.27,1.75,1.64,.07,body);
+  for (const z of [.12,1.40]) box(car,4.13,z,.63,.035,.24,.14,headlights);
   for (const x of [.8,3.35]) for (const z of [0,1.76]) {
     const wheel = new T.Mesh(new T.CylinderGeometry(.29,.29,.16,12),tyre);
     wheel.rotation.x = Math.PI/2;
@@ -375,7 +473,7 @@ for (const [index,color] of cars.entries()) {
     car.add(wheel);
   }
 }
-dimensionLabel(parking,'Parking concept',bay.x+bay.length/2,bay.z+bay.width*bay.count+1.25);
+dimensionLabel(parking,'Parking concept',bay.x+bay.width*bay.count/2,bay.z+bay.length+.8);
 const parkingButton = document.createElement('button');
 parkingButton.type = 'button';
 parkingButton.textContent = 'Parking';
