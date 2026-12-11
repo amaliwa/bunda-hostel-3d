@@ -512,6 +512,20 @@ let walking=false,night=false,fastWalk=false,keys={},yaw=0,pitch=0,drag=null,lev
 const $=id=>document.getElementById(id);
 const DEFAULT_CAM = new T.Vector3(-75,94,66);
 const DEFAULT_TARGET = new T.Vector3(-41,0,12);
+const normalOrbitLimit = T.MathUtils.degToRad(84);
+const serviceOrbitLimit = T.MathUtils.degToRad(105);
+const foundationOrbitLimit = T.MathUtils.degToRad(135);
+orbit.maxPolarAngle = normalOrbitLimit;
+orbit.addEventListener('change',()=>{
+  // Panning shifts the orbit target as well as the camera. Keep both above grade
+  // in regular views, including when the user pans before rotating.
+  if (orbit.maxPolarAngle!==normalOrbitLimit) return;
+  const lift = sandLevel+grassRise-orbit.target.y;
+  if (lift<=0) return;
+  orbit.target.y += lift;
+  camera.position.y += lift;
+});
+
 function defaultCameraPosition() {
   const portraitFit = T.MathUtils.clamp(.74/camera.aspect,1,1.65);
   return DEFAULT_CAM.clone().sub(DEFAULT_TARGET).multiplyScalar(portraitFit).add(DEFAULT_TARGET);
@@ -1249,6 +1263,8 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   const tankScope = scope==='tank';
   const fenceScope = scope==='fence';
   const latrineScope = scope==='latrine';
+  orbit.maxPolarAngle = foundation ? foundationOrbitLimit
+    : (tankScope || latrineScope) ? serviceOrbitLimit : normalOrbitLimit;
   const enabled = [];
   if (site || (hostel && !foundation) || gatehouse || fenceScope || latrineScope) enabled.push('walls');
   if ((hostel && allFloors) || gatehouse || latrineScope) enabled.push('roof');
