@@ -407,7 +407,9 @@ borehole.add(label('Chitsime borehole',0,0,1.45));
 const clotheslines = alignedServiceGroup();
 clotheslines.userData.inspect = {title:'Laundry clotheslines',detail:'Two posts with three parallel drying wires'};
 const dryingAlong = waterAlong-.35;
+const [dryingX,dryingZ] = sitePoint(dryingAlong,dryingInward);
 const postEnds = [dryingInward-1.55,dryingInward+1.55];
+clotheslines.add(label('Clotheslines',dryingAlong,dryingInward,2.35));
 for (const z of postEnds) {
   box(clotheslines,dryingAlong-.055,z-.055,0,.11,.11,2,metal);
   line(clotheslines,[dryingAlong-.44,z],[dryingAlong+.44,z],.055,metal,1.93,.055);
@@ -598,7 +600,7 @@ function setViewerView({scope,floor,layers,focus}) {
   sharedGatehouseWalls.visible = (gatehouse || fenceScope) && layers.walls;
   for (const mesh of guard.children) if (mesh.material===fence) mesh.visible = layers.walls;
   futureWater.visible = site || tankScope;
-  clotheslines.visible = site || (scope==='hostel' && !foundation);
+  clotheslines.visible = site || tankScope || (scope==='hostel' && !foundation);
   earlySite.visible = site || tankScope || scope==='hostel' && !foundation;
   showParking(site);
   labels.visible = site || fenceScope;
@@ -625,8 +627,8 @@ function setViewerView({scope,floor,layers,focus}) {
       const [gateX,gateZ] = P(L/2,W/2);
       const target = scope==='hostel'
         ? building.localToWorld(new T.Vector3(3.7,floor==='first'?3.2:0,7.23))
-        : tankScope?new T.Vector3((tx+bx)/2,2.5,(tz+bz)/2):new T.Vector3(gateX,1.2,gateZ);
-      const offset = scope==='hostel'?new T.Vector3(-17,17,15):new T.Vector3(-9,9,8);
+        : tankScope?new T.Vector3((tx+bx+dryingX)/3,2.5,(tz+bz+dryingZ)/3):new T.Vector3(gateX,1.2,gateZ);
+      const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
       glideTo(target.clone().add(offset),target);
     }
   }
