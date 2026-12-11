@@ -61,7 +61,6 @@ for (const wallMesh of [...perimeterFence.children,...sharedGatehouseWalls.child
 }
 // Roof plane slopes toward compound; no overhang beyond surveyed boundary.
 const corners=[P(0,0),P(L,0),P(L,W+.12),P(0,W+.12)];const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(corners.flatMap((p,i)=>[p[0],i<2?3.12:2.75,p[1]]),3));rg.setIndex([0,1,2,0,2,3]);rg.computeVertexNormals();const rm=roofmat.clone();rm.side=T.DoubleSide;guardRoof.add(new T.Mesh(rg,rm));
-line(scene,[-51,6],[-39,-13],.03,earth,-.01,5);
 // Continuous forecourt, clipped to surveyed boundary in building-local coordinates.
 const entry=G(gateStart+gateWidth/2);const court=new T.Group();scene.add(court);
 const sandCanvas=document.createElement('canvas');sandCanvas.width=sandCanvas.height=256;const pc=sandCanvas.getContext('2d');pc.fillStyle='#c4a477';pc.fillRect(0,0,256,256);let seed=42;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}for(let i=0;i<19000;i++){let v=rnd();pc.fillStyle=v<.45?'rgba(112,83,48,.13)':v<.8?'rgba(244,218,169,.24)':'rgba(166,128,79,.18)';pc.fillRect(rnd()*256,rnd()*256,1+rnd()*2,1+rnd()*2);}const tex=new T.CanvasTexture(sandCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;const courtMat=new T.MeshStandardMaterial({map:tex,roughness:1});
@@ -238,17 +237,38 @@ rod(ground,[sx, rise+.95,sz],[sx,3.2+.95,sz+run]);for(let i=0;i<=17;i+=2)rod(gro
 const structure=new T.Group();ground.add(structure);for(const [a,b] of [[[0,Z],[6.075,Z]],[[6.075,Z],[6.075,Z+4.885]],[[6.075,Z+4.885],[9.923,Z+4.885]],[[9.923,Z+4.885],[9.923,end]],[[9.923,end],[0,end]],[[0,end],[0,Z]]])line(structure,a,b,.15,slab,2.9,.23);
 function beam(g,a,b,width=.075,depth=.15){let v=new T.Vector3(...a),q=new T.Vector3(...b),delta=q.clone().sub(v);let mesh=new T.Mesh(new T.BoxGeometry(width,delta.length(),depth),timber);mesh.position.copy(v.add(q).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());g.add(mesh)}function roofAssembly(x,z,w,d,y,rise){let frame=new T.Group(),sheet=new T.Group();roofs.add(frame,sheet);frameGroups.push(frame);sheetGroups.push(sheet);const n=Math.ceil(d/.7);for(let i=0;i<=n;i++){let zz=z+d*i/n;beam(frame,[x,y,zz],[x+w/2,y+rise,zz]);beam(frame,[x+w/2,y+rise,zz],[x+w,y,zz]);beam(frame,[x,y,zz],[x+w,y,zz],.075,.1);beam(frame,[x+w/2,y,zz],[x+w/2,y+rise,zz],.05,.075);}for(let side=0;side<2;side++){let start=side?x+w/2:x,sign=side?-1:1;for(let j=0;j<=4;j++){let xx=start+w/2*j/4,yy=y+(side?rise*(1-j/4):rise*j/4);beam(frame,[xx,yy,z],[xx,yy,z+d],.05,.075);}let slope=Math.hypot(w/2,rise);let panel=new T.Mesh(new T.BoxGeometry(slope,.035,d),roofmat);panel.position.set(start+w/4,y+rise/2+.08,z+d/2);panel.rotation.z=sign*Math.atan2(rise,w/2);sheet.add(panel);for(let k=0;k<=Math.ceil(d/.18);k++){let zz=z+Math.min(d,k*.18);let rib=new T.Mesh(new T.BoxGeometry(slope,.035,.035),roofmat);rib.position.set(start+w/4,y+rise/2+.105,zz);rib.rotation.z=panel.rotation.z;sheet.add(rib);}}}roofAssembly(-1.65,-.1,7.85,4.98,2.9,.45);roofAssembly(-.1,4.67,6.28,9.9,6,.55);roofAssembly(6.075,9.55,3.95,5.02,6,.35);for(let [a,b] of [[[0,4.77],[6.075,4.77]],[[6.075,4.77],[6.075,9.655]],[[6.075,9.655],[9.923,9.655]],[[9.923,9.655],[9.923,14.46]],[[9.923,14.46],[0,14.46]],[[0,14.46],[0,4.77]]])line(roofs,a,b,.99,slab,6);
 // Site context: schematic only, derived from rotated satellite screenshot.
-const context=new T.Group();scene.add(context);const asphalt=mat(0x676b6b),dirt=mat(0xb99b75);
+const context=new T.Group();scene.add(context);const asphalt=mat(0x676b6b),dirt=mat(0x967752);
 box(context,-105,-110,-.28,210,220,.04,earth);
 line(context,[37,-100],[44,105],.04,asphalt,-.015,7);
 for(let z=-95;z<100;z+=8)line(context,[40.5+(z/205)*7,z],[40.5+((z+3)/205)*7,z+3],.01,white,.03,.12);
 function road(points,width){for(let i=1;i<points.length;i++)line(context,points[i-1],points[i],.035,dirt,-.01,width)}
 road([[39,-55],[-12,-55],[-40,-30],[-39,-13],[-51,6],[-56,30],[-39,65],[10,75],[43,70]],4.5);
+// Restore the original Pamanda tree stand outside the plot across the access road.
+const pamanda = new T.Group();
+pamanda.userData.inspect = {title:'Pamanda graveyard',detail:'Schematic woodland landmark outside the lease plot'};
+context.add(pamanda);
+const trunks = new T.InstancedMesh(new T.CylinderGeometry(.18,.25,3,7),wood,35);
+const crowns = new T.InstancedMesh(new T.IcosahedronGeometry(1,1),mat(0x476c42),35);
+const treeTransform = new T.Object3D();
+for (let i=0;i<35;i++) {
+  const x = -62-(i%5)*4;
+  const z = -8+Math.floor(i/5)*7;
+  treeTransform.position.set(x,1.5,z);
+  treeTransform.scale.setScalar(1);
+  treeTransform.updateMatrix();
+  trunks.setMatrixAt(i,treeTransform.matrix);
+  treeTransform.position.y = 4;
+  treeTransform.scale.setScalar(2.2+(i%3)*.4);
+  treeTransform.updateMatrix();
+  crowns.setMatrixAt(i,treeTransform.matrix);
+  crowns.setColorAt(i,new T.Color().setScalar(.88+(i%5)*.055));
+}
+pamanda.add(trunks,crowns);
 for(let i=0;i<12;i++){let x=6+(i%3)*10,z=-35+Math.floor(i/3)*19;box(context,x,z,0,5,7,2.7,white);box(context,x-.2,z-.2,2.7,5.4,7.4,.22,i%2?slab:roofmat)}
 const labels=new T.Group();scene.add(labels);const labelItems=[];
 function label(text,x,z,y=.25,corner=false){let cv=document.createElement('canvas');let c=cv.getContext('2d');c.font='600 44px sans-serif';cv.width=Math.ceil(c.measureText(text).width)+24;cv.height=64;c=cv.getContext('2d');c.font='600 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.8)';c.strokeText(text,cv.width/2,32);c.fillStyle='#26372d';c.fillText(text,cv.width/2,32);let tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;let sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthTest:true,depthWrite:false}));sp.position.set(x,y,z);sp.userData.inspect={title:text,detail:corner?'Survey corner marker':'3D location label'};labels.add(sp);labelItems.push({sp,ratio:cv.width/64,corner});return sp;}
 for(const [i,p] of pts.entries()){let marker=new T.Mesh(new T.CylinderGeometry(.22,.22,.12,16),mat(0xd9b75b));marker.position.set(p[0],2.16,p[1]);labels.add(marker);label('ABCD'[i],p[0],p[1],2.65,true);}
-label('S125 (approx.)',42,-15);label('Pamanda',-65,12,5);label('Main Gate',entry[0],entry[1],2.3);let pg=G(11.6);label('Small Gate',pg[0],pg[1],1.2);let sec=P(4.4,2),store=P(1.25,2);label('Gatehouse',(sec[0]+store[0])/2,(sec[1]+store[1])/2,3.2);label('Kapinga',-13,32);const sandLabel=label('Open Space',-20,8);label('Access road',-49,-2);document.getElementById('labels').setAttribute('aria-pressed','true');document.getElementById('labels').onclick=()=>{labels.visible=!labels.visible;document.getElementById('labels').textContent='Labels: '+(labels.visible?'on':'off');document.getElementById('labels').setAttribute('aria-pressed',String(labels.visible));};
+label('S125 (approx.)',42,-15);label('Pamanda',-65,12,7.4);label('Main Gate',entry[0],entry[1],2.3);let pg=G(11.6);label('Small Gate',pg[0],pg[1],1.2);let sec=P(4.4,2),store=P(1.25,2);label('Gatehouse',(sec[0]+store[0])/2,(sec[1]+store[1])/2,3.2);label('Kapinga',-13,32);const sandLabel=label('Open Space',-20,8);label('Access road',-46,-2);document.getElementById('labels').setAttribute('aria-pressed','true');document.getElementById('labels').onclick=()=>{labels.visible=!labels.visible;document.getElementById('labels').textContent='Labels: '+(labels.visible?'on':'off');document.getElementById('labels').setAttribute('aria-pressed',String(labels.visible));};
 const labelWorldPosition = new T.Vector3();
 function updateLabels(){for(const item of labelItems){const {sp,ratio,corner,dimension}=item;let d=camera.position.distanceTo(sp.getWorldPosition(labelWorldPosition));let h=Math.min(dimension?6:sp.parent===labels?2.2:.38,Math.max(.12,d*2*Math.tan(Math.PI/6)*(dimension?19:corner?20:15)/innerHeight));sp.scale.set(h*ratio,h,1);sp.material.opacity=item.room?T.MathUtils.smoothstep(58-d,0,24):1;}}
 // Concept placement measured from D along D–A and inward from that boundary.
