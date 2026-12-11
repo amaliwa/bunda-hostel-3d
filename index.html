@@ -121,7 +121,10 @@ pivot.position.set(
 );
 scene.add(pivot);
 pivot.add(building);
-building.position.copy(planCenter).negate();
+// Reflect across the hostel's long axis to put the corridor end beside D–A.
+// The local X axis still points from D toward A, so the veranda faces C–D.
+building.scale.z = -1;
+building.position.set(-planCenter.x,0,planCenter.z);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:240});sun.shadow.bias=-.0004;sun.target.position.set(-20,0,15);scene.add(sun.target);scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
 let walking=false,night=false,fastWalk=false,keys={},yaw=0,pitch=0,drag=null,level=0,cameraTween=null;
 const $=id=>document.getElementById(id);
