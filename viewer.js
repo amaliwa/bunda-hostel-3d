@@ -12,8 +12,35 @@ const sitePoint = (along,inward) => [
 ];
 const parkingBay = {x:11.7,z:.9,length:5,width:2.6,count:3};
 const metres = value=>`${value.toFixed(2)} m`;
-function wallInfo(title,length,height,thickness) {
-  return {title,detail:`${metres(length)} long · ${metres(height)} high · ${Math.round(thickness*1000)} mm thick`};
+function wallInfo(title,length,height,thickness,blockArea=length*height,sectionNote='') {
+  const thicknessMM = Math.round(thickness*1000);
+  const blocks = Math.ceil(Math.max(0,blockArea)/.08-1e-9);
+  return {
+    title,
+    detail:`${metres(length)} long · ${metres(height)} high · ${thicknessMM} mm thick`,
+    quantity:`Approx. ${blocks.toLocaleString('en')} blocks`,
+    material:`Masonry blocks · 400 × 200 mm nominal face module · ${thicknessMM} mm modeled wall`,
+    basis:sectionNote || 'Based on modeled masonry area. Excludes waste.',
+  };
+}
+function concreteVolume(volume) {
+  return `Approx. ${volume.toFixed(volume<.1?3:2)} m³ concrete`;
+}
+function concretePart(title,mesh,basis='Gross modeled volume. Excludes waste and reinforcement.') {
+  return {
+    title,
+    detail:()=>partSize(mesh),
+    quantity:()=>{
+      const {width,depth,height} = mesh.geometry.parameters;
+      const {x,y,z} = mesh.scale;
+      return concreteVolume(Math.abs(width*depth*height*x*y*z));
+    },
+    material:()=>{
+      const height = Math.round(mesh.geometry.parameters.height*Math.abs(mesh.scale.y)*1000);
+      return `Concrete · ${height} mm modeled thickness or depth`;
+    },
+    basis,
+  };
 }
 const L=6.375,W=3.96;const gateStart=5.5,gateWidth=4;const cd=unit(C,D);const G=d=>[C[0]+cd[0]*d,C[1]+cd[1]*d];
 const perimeterFence = new T.Group();
@@ -45,7 +72,7 @@ const fenceEdges = [
   const [edge,a,b] = fenceEdges[index];
   const {width,height,depth} = mesh.geometry.parameters;
   const boundary = Math.hypot(b[0]-a[0],b[1]-a[1]);
-  const info = wallInfo(`Fence ${edge}`,boundary,height,depth);
+  const info = wallInfo(`Fence ${edge}`,boundary,height,depth,width*height,'Estimate is for this solid fence section. Excludes waste.');
   if (Math.abs(width-boundary)>.02) info.detail += ` · This section ${metres(width)}`;
   mesh.userData.inspect = info;
 });
@@ -187,7 +214,13 @@ const openingTargets = [];
 const openingTargetMaterial = new T.MeshBasicMaterial({visible:false,side:T.DoubleSide});
 function openingWall(g,x,z,len,along,holes=[],th=.23) {
   const top = 2.7;
-  const info = wallInfo('Block wall',len,top,th);
+  const removedArea = holes.reduce((area,[a,b,lo,hi])=>{
+    const width = Math.max(0,Math.min(len,b)-Math.max(0,a));
+    const lintelTop = Math.min(top,hi+.2);
+    return area+width*Math.max(0,lintelTop-lo);
+  },0);
+  const info = wallInfo('Block wall',len,top,th,len*top-removedArea,
+    'Openings and modeled concrete lintels deducted. Excludes waste.');
   function panel(start,width,height=top,base=0) {
     wall(g,x+(along?start:0),z+(along?0:start),along?width:th,along?th:width,height,base,info);
   }
@@ -198,7 +231,7 @@ function openingWall(g,x,z,len,along,holes=[],th=.23) {
     if (hi<top) {
       const lintelHeight = Math.min(.2,top-hi);
       const lintel = box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lintelHeight,slab);
-      lintel.userData.inspect = {...info,detail:`${info.detail} · Lintel ${Math.round(lintelHeight*1000)} mm high`};
+      lintel.userData.inspect = concretePart('Concrete lintel',lintel);
       wallDetails.push(lintel);
       if (hi+lintelHeight<top) panel(a,b-a,top-hi-lintelHeight,hi+lintelHeight);
     }
@@ -334,6 +367,9 @@ const groundStair = new T.Group(), upperStair = new T.Group();
 groundStair.userData.inspect = upperStair.userData.inspect = {
   title:'Staircase',
   detail:`${metres(sw)} wide · ${metres(run)} run · ${Math.round(run/.28)} modeled treads`,
+  quantity:concreteVolume(sw*(Math.hypot(run,3.2)*.15+run*rise/2)),
+  material:'Concrete stair flight · 150 mm waist assumed',
+  basis:'Inclined waist plus step fill. Excludes landings, waste, and reinforcement.',
 };
 ground.add(groundStair);
 upper.add(upperStair);
@@ -588,7 +624,16 @@ const segments=[[[ -1.537,0],[5.96,0]],[[ -1.537,0],[-1.537,Q[0]]],[[-1.537,Q[0]
 const cols=[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,3],[1,3],[2,3],[4,2],[5,2],[4,4],[5,4],[3,5],[0,6],[1,6],[4,6],[5,6]].map(([i,j])=>pt(i,j));
 const perimeter=[[pt(0,0),pt(2,0)],[pt(2,0),pt(2,2)],[pt(2,2),pt(4,2)],[pt(4,2),pt(5,2)],[pt(5,2),pt(5,6)],[pt(5,6),pt(0,6)],[pt(0,6),pt(0,0)]];
 const beams=[...perimeter,[pt(1,0),pt(1,6)],[pt(0,1),pt(2,1)],[pt(0,3),pt(2,3)],[pt(2,2),pt(2,6)],[pt(4,2),pt(4,6)]];
-const items=[];function item(name,mix,note){let g=new T.Group();study.add(g);let o={name,mix,note,g,v:0};g.userData.inspect={title:name,detail:()=>o.v.toFixed(2)+' m³ gross concrete · '+Math.ceil(o.v*1.54*1440*1.05/o.mix/50)+' cement bags (50 kg). '+note};items.push(o);return o}function b(o,x,z,y,w,d,h,m=concreteMat){box(o.g,x,z,y,w,d,h,m);o.v+=w*d*h}function l(o,a,c,y,w,h,m=concreteMat){line(o.g,a,c,h,m,y,w);o.v+=Math.hypot(c[0]-a[0],c[1]-a[1])*w*h}
+const items=[];function item(name,mix,note){let g=new T.Group();study.add(g);let o={name,mix,note,g,v:0};g.userData.inspect={title:name,detail:()=>o.v.toFixed(2)+' m³ gross concrete · '+Math.ceil(o.v*1.54*1440*1.05/o.mix/50)+' cement bags (50 kg). '+note};items.push(o);return o}function b(o,x,z,y,w,d,h,m=concreteMat){
+  const part = box(o.g,x,z,y,w,d,h,m);
+  part.userData.inspect = concretePart(o.name,part,o.note);
+  o.v += w*d*h;
+}
+function l(o,a,c,y,w,h,m=concreteMat){
+  const part = line(o.g,a,c,h,m,y,w);
+  part.userData.inspect = concretePart(o.name,part,o.note);
+  o.v += Math.hypot(c[0]-a[0],c[1]-a[1])*w*h;
+}
 let f=item('Strip footings',10,'Sheet 18 traced centre lines; 690 × 230 mm; gross intersections not deducted.');segments.forEach(([a,c])=>l(f,a,c,-1,.69,.23,footingMat));
 let pads=item('Column bases B1/B2',4,'18 column positions traced; illustrative 1 × 1 × 0.30 m pads, B2 combined geometry unresolved; overlaps not deducted.');cols.forEach(([x,z])=>b(pads,x-.5,z-.5,-1,1,1,.3,footingMat));
 let gs=item('Ground slab',4,'100 mm per detail; footprint from existing model, not certified.');b(gs,-2.537,0,-.1,8.615,4.77,.1);b(gs,0,Z,-.1,6.075,9.69,.1);b(gs,6.075,Z+1.885,-.1,3.848,7.805,.1);
@@ -1014,12 +1059,12 @@ outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate
 let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: yellow lights · blue switches · white sockets';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
-const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
+const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectEstimate{border-top:1px solid #ffffff30;margin-top:8px;padding-top:8px}#inspectEstimate strong{display:block;color:#a7e0c5}#inspectEstimate small{color:#d0ded4}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
 const sprint=document.createElement('button');sprint.id='sprint';sprint.type='button';sprint.textContent='Fast';sprint.style.fontSize='13px';sprint.setAttribute('aria-pressed','false');sprint.onclick=()=>{fastWalk=!fastWalk;pressed('sprint',fastWalk);sprint.textContent=fastWalk?'Walk':'Fast'};$('move').append(sprint);
-const inspectCard=document.createElement('aside');inspectCard.id='inspectCard';inspectCard.hidden=true;inspectCard.innerHTML='<header><b id="inspectTitle">Element</b><button id="closeInspect" type="button" aria-label="Close details">✕</button></header><div id="inspectBody"></div>';document.body.append(inspectCard);$('closeInspect').onclick=()=>inspectCard.hidden=true;
+const inspectCard=document.createElement('aside');inspectCard.id='inspectCard';inspectCard.hidden=true;inspectCard.innerHTML='<header><b id="inspectTitle">Element</b><button id="closeInspect" type="button" aria-label="Close details">✕</button></header><div id="inspectBody"></div><div id="inspectEstimate" hidden><strong id="inspectQuantity"></strong><div id="inspectMaterial"></div><small id="inspectBasis"></small></div>';document.body.append(inspectCard);$('closeInspect').onclick=()=>inspectCard.hidden=true;
 pressed('inspect',false);pressed('plview',false);
 inspectCard.setAttribute('aria-label','Element details');
-$('inspectBody').setAttribute('aria-live','polite');
+inspectCard.setAttribute('aria-live','polite');
 const inspectionRay = new T.Raycaster(), inspectionPointer = new T.Vector2();
 const viewport = renderer.domElement;
 const activePointers = new Set();
@@ -1056,8 +1101,12 @@ function inspectVisibleHit(hit) {
     category ??= constructionParts.get(node);
   }
   if (!category) return null;
-  const title = hit.object.material===slab && category.endsWith('construction')?'Concrete slab':category;
-  return {title,detail:partSize(hit.object)};
+  const mesh = hit.object;
+  if (mesh.geometry?.type==='BoxGeometry') {
+    if (category==='Ring beam') return concretePart('Concrete ring beam',mesh);
+    if (mesh.material===slab && category.endsWith('construction')) return concretePart('Concrete slab section',mesh);
+  }
+  return {title:category,detail:partSize(mesh)};
 }
 function inspectAt(x,y) {
   const rect = viewport.getBoundingClientRect();
@@ -1078,7 +1127,11 @@ function inspectAt(x,y) {
   inspectCard.hidden = !info;
   if (!info) return;
   $('inspectTitle').textContent = info.title;
-  $('inspectBody').textContent = typeof info.detail==='function'?info.detail():info.detail;
+  for (const [id,value] of [
+    ['inspectBody',info.detail],['inspectQuantity',info.quantity],
+    ['inspectMaterial',info.material],['inspectBasis',info.basis],
+  ]) $(id).textContent = typeof value==='function'?value():value ?? '';
+  $('inspectEstimate').hidden = !info.quantity;
 }
 function cancelInspectionGesture() {
   tapStart = null;
