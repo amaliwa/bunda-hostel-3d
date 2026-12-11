@@ -22,7 +22,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const solarMonths = [['Dec',-23.44],['Mar',0],['Jun',23.44],['Sep',0]];
   const scopes = [['site','Whole Site'],['hostel','Hostel'],['gatehouse','Gatehouse'],['latrine','Pit Latrine'],['tank','Water Tank'],['fence','Fence']];
   const floors = [['all','All Floors'],['foundation','Foundation'],['ground','Ground'],['first','First']];
-  const pills = (items,key) => items.map(([value,label])=>`<button type="button" data-${key}="${value}" aria-pressed="false"${value==='latrine'?' disabled aria-label="Pit Latrine (removed)" title="Pit latrine removed from the model"':''}>${label}</button>`).join('');
+  const pills = (items,key) => items.map(([value,label])=>`<button type="button" data-${key}="${value}" aria-pressed="false">${label}</button>`).join('');
   dockUI.innerHTML = `
     <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
     <div id="viewer-content" class="viewer-dock-content">

@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=roof-off';
+import { mountViewerControls } from './controls.js?v=pit-latrine-b';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=mat(0xe9e5db),slab=mat(0xc4c2ba),roofmat=mat(0x823d36),grass=mat(0x9ca875),earth=mat(0xb59a76),pave=mat(0xc4a477),fence=mat(0xa39b8e),bed=mat(0xb7c9c5),wood=mat(0x8c6b4d),glass=mat(0x58777e);function box(g,x,z,y,w,d,h,m=white){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x+w/2,y+h/2,z+d/2);g.add(o);return o}function line(g,a,b,h,m,y=0,t=.23){let dx=b[0]-a[0],dz=b[1]-a[1],o=box(g,0,0,y,Math.hypot(dx,dz),t,h,m);o.position.x=(a[0]+b[0])/2;o.position.z=(a[1]+b[1])/2;o.rotation.y=-Math.atan2(dz,dx);return o}const pts=[[0,0],[-6.00084,42.00351],[-47.00281,7.00170],[-36.00088,-9.00123]];let shape=new T.Shape();pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));shape.closePath();let land=new T.Mesh(new T.ShapeGeometry(shape),grass);land.rotation.x=-Math.PI/2;land.position.y=-.025;scene.add(land);const soilBase=box(scene,-75,-30,-.23,100,100,.2,earth);// Corner B is the south-eastern (bottom-right on survey) vertex.
@@ -467,6 +467,26 @@ for (const x of [dryingAlong-.37,dryingAlong,dryingAlong+.37]) {
   line(clotheslines,[x,postEnds[0]],[x,postEnds[1]],.016,metal,1.985,.016);
 }
 $('sitephase').options[0].textContent='1 · Fence & water';
+// Concept siting near B. Model the shelter only; the pit and setbacks are unresolved.
+const latrine = alignedServiceGroup();
+const latrineAlong = 38.4, latrineInward = 38.6;
+const [latrineX,latrineZ] = sitePoint(latrineAlong,latrineInward);
+latrine.position.set(latrineX,0,latrineZ);
+latrine.userData.inspect = {title:'Pit latrine (provisional)',detail:'Concept shelter near corner B. Siting and pit design are pending.'};
+box(latrine,-.92,-1.02,0,1.84,2.04,.19,slab);
+const latrineWalls = new T.Group();
+latrine.add(latrineWalls);
+box(latrineWalls,-.8,-.9,.19,.14,1.8,2.15,masonry);
+box(latrineWalls,.66,-.9,.19,.14,1.8,2.15,masonry);
+box(latrineWalls,-.66,.76,.19,1.32,.14,2.15,masonry);
+box(latrineWalls,-.66,-.9,.19,.33,.14,2.15,masonry);
+box(latrineWalls,.44,-.9,.19,.22,.14,2.15,masonry);
+box(latrineWalls,-.33,-.9,2.15,.77,.14,.19,masonry);
+const latrineRoof = new T.Group();
+latrine.add(latrineRoof);
+const latrineSheet = box(latrineRoof,-.92,-1.02,2.34,1.84,2.04,.07,roofmat);
+latrineSheet.rotation.x = -.06;
+latrine.add(label('Pit Latrine',0,0,2.65));
 const siteLabels=labelItems.filter(a=>a.sp.material.map&&a.sp.position.y===3.2).map(a=>a.sp);
 function sitePhase(){let n=Number($('sitephase').value);building.visible=n>=3;guard.visible=n>=2;siteLabels.forEach(o=>o.visible=n>=2);futureWater.visible=n===4;}
 $('sitephase').onchange=sitePhase;sitePhase();
@@ -564,9 +584,6 @@ showParking(false);
 box(kitchen,3.65,.24,0,2.1,.62,.85,slab);box(kitchen,4.7,.28,.85,1,.52,.045,metal);for(let x of [4.94,5.43])ell(kitchen,x,.895,.53,.19,.015,.18,basinInside);tap20(kitchen,5.2,.31,.9);
 box(kitchen,2.9,.24,0,.65,.65,.9,ceramic);box(kitchen,2.95,.84,.25,.55,.025,.42,rail);box(kitchen,2.98,.875,.65,.49,.035,.035,metal);for(let x of [3.06,3.39])for(let z of [.4,.69])ell(kitchen,x,.91,z,.105,.018,.105,rail);for(let i=0;i<4;i++)ell(kitchen,3.0+i*.14,.81,.9,.035,.035,.025,rail);
 box(kitchen,2.08,.24,0,.68,.66,1.72,ceramic);box(kitchen,2.1,.9,.06,.64,.035,1.12,white);box(kitchen,2.1,.9,1.21,.64,.035,.48,white);box(kitchen,2.18,.94,.8,.035,.035,.25,metal);box(kitchen,2.18,.94,1.28,.035,.035,.22,metal);
-let dining=new T.Group();ground.add(dining);fixtureGroups.push(dining);box(dining,.1,2.1,.74,1.6,.8,.06,wood);for(let x of [.15,1.55])for(let z of [2.15,2.75])box(dining,x,z,0,.07,.07,.74,wood);
-function chair21(x,z,angle){let g=new T.Group();dining.add(g);g.position.set(x,0,z);g.rotation.y=angle;box(g,-.21,-.21,.44,.42,.42,.045,wood);for(let a of [-.18,.13])for(let b of [-.18,.13])box(g,a,b,0,.05,.05,.44,wood);for(let a of [-.18,.13])box(g,a,-.18,.48,.05,.05,.42,wood);box(g,-.18,-.18,.73,.36,.045,.17,wood);}
-for(let x of [.48,1.32]){chair21(x,1.78,0);chair21(x,3.22,Math.PI);}chair21(-.22,2.5,Math.PI/2);chair21(2.02,2.5,-Math.PI/2);
 $('kitchen').checked=true;kitchen.visible=true;fixtureGroups.push(kitchen);const prevFit=$('fixturetoggle').onclick;$('fixturetoggle').onclick=()=>{prevFit();$('kitchen').checked=kitchen.visible;};
 let kb=document.createElement('button');kb.id='kitchentoggle';kb.type='button';kb.textContent='Kitchen';kb.setAttribute('aria-pressed','true');kb.onclick=()=>{$('kitchen').checked=!kitchen.visible;$('kitchen').onchange();pressed('kitchentoggle',$('kitchen').checked)};$('fixturetoggle').after(kb);
 const electrical20=[];const em20=mat(0xf4d03f),socket20=mat(0xf5f3e8),switch20=mat(0x55a5d9);function ep20(g,x,z,y,type){let m=type==='light'?em20:type==='switch'?switch20:socket20,o=box(g,x-.06,z-.06,y,.12,.12,.09,m);o.userData.inspect={title:type[0].toUpperCase()+type.slice(1)+' point',detail:'Concept electrical '+type+' location'};if(type==='socket'){for(let a of [-.025,.025])box(g,x+a-.008,z+.061,y+.025,.016,.012,.035,rail);} }
@@ -628,9 +645,10 @@ function setViewerView({scope,floor,layers,focus}) {
   const gatehouse = site || scope==='gatehouse';
   const tankScope = scope==='tank';
   const fenceScope = scope==='fence';
+  const latrineScope = scope==='latrine';
   const enabled = [];
-  if (site || (hostel && !foundation) || gatehouse || fenceScope) enabled.push('walls');
-  if ((hostel && allFloors) || gatehouse) enabled.push('roof');
+  if (site || (hostel && !foundation) || gatehouse || fenceScope || latrineScope) enabled.push('walls');
+  if ((hostel && allFloors) || gatehouse || latrineScope) enabled.push('roof');
   if (hostel && !foundation) enabled.push('appliances','electrical');
   if (hostel && allFloors) enabled.push('plumbing');
   const pipesOn = enabled.includes('plumbing') && layers.plumbing;
@@ -658,6 +676,9 @@ function setViewerView({scope,floor,layers,focus}) {
   wallMeshes.forEach(mesh=>{mesh.visible=layers.walls;});
   roofs.visible = hostel && allFloors && layers.roof;
   guardRoof.visible = gatehouse && layers.roof;
+  latrine.visible = site || latrineScope;
+  latrineWalls.visible = layers.walls;
+  latrineRoof.visible = layers.roof;
   fixtureGroups.forEach(group=>{group.visible=layers.appliances;});
   $('plmode').value = pipesOn?'all':'off';
   $('plmode').onchange();
@@ -676,7 +697,8 @@ function setViewerView({scope,floor,layers,focus}) {
       const [gateX,gateZ] = P(L/2,W/2);
       const target = scope==='hostel'
         ? building.localToWorld(new T.Vector3(3.7,floor==='first'?3.2:0,7.23))
-        : tankScope?new T.Vector3((tx+bx+dryingX)/3,2.5,(tz+bz+dryingZ)/3):new T.Vector3(gateX,1.2,gateZ);
+        : tankScope?new T.Vector3((tx+bx+dryingX)/3,2.5,(tz+bz+dryingZ)/3)
+          : latrineScope?new T.Vector3(latrineX,1.15,latrineZ):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
       glideTo(target.clone().add(offset),target);
     }
