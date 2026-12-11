@@ -584,6 +584,43 @@ $('plview').onclick=()=>{study.visible=false;setGhosted(true);if($('plmode').val
 
 
 const roomGroups=[],fixtureGroups=[];
+const bunkGroups = [];
+const bunkFrame = mat(0x374947), bunkMattress = mat(0xe7ded1);
+const bunkBlanket = mat(0x63928a), bunkPillow = mat(0xf5eee2);
+
+function bunkBed(parent,x,z) {
+  const bunk = new T.Group();
+  bunk.position.set(x,0,z);
+  bunk.userData.inspect = {title:'Bunk bed',detail:'Two berths · 1.90 × 0.88 m mattresses'};
+  parent.add(bunk);
+
+  for (const endX of [0,1.93]) for (const sideZ of [0,.91]) {
+    box(bunk,endX,sideZ,.02,.045,.045,1.82,bunkFrame);
+  }
+  for (const y of [.40,1.36]) {
+    box(bunk,.025,.025,y,1.925,.905,.065,bunkFrame);
+    box(bunk,.038,.037,y+.065,1.90,.88,.115,bunkMattress);
+    box(bunk,.69,.05,y+.18,1.23,.85,.028,bunkBlanket);
+    box(bunk,.12,.16,y+.18,.40,.63,.085,bunkPillow);
+    for (const endX of [0,1.93]) box(bunk,endX,.045,y+.28,.045,.865,.043,bunkFrame);
+  }
+  box(bunk,.045,0,1.73,1.885,.045,.045,bunkFrame);
+  box(bunk,.045,.91,1.73,1.37,.045,.045,bunkFrame);
+  for (const ladderX of [1.45,1.80]) box(bunk,ladderX,.96,.02,.034,.041,1.76,bunkFrame);
+  for (let rung=1;rung<=6;rung++) box(bunk,1.45,.96,rung*.24,.384,.041,.033,bunkFrame);
+}
+
+for (const [parent,first,count] of [[ground,0,3],[upper,0,3],[extensionGround,3,1],[extensionUpper,3,1]]) {
+  const bunks = new T.Group();
+  parent.add(bunks);
+  fixtureGroups.push(bunks);
+  bunkGroups.push(bunks);
+  for (let index=first;index<first+count;index++) {
+    const roomStart = Z+.23+index*3.115;
+    bunkBed(bunks,.39,roomStart+.15);
+  }
+}
+
 function roomGroup(parent){let g=new T.Group();parent.add(g);roomGroups.push(g);return g;}
 function roomTag(g,text,x,z,y=.55){let sp=label(text,x,z,y);g.add(sp);labelItems[labelItems.length-1].room=true;}
 roomTag(extensionGround,'Added bedroom',1.95,end+1.5);
@@ -1070,7 +1107,7 @@ function setExploreMode(active, extension) {
     return true;
   };
   const colliders = [...blockGroups.map(group=>group.children[0]),...wallDetails];
-  for (const group of [perimeterFence,sharedGatehouseWalls,guard,latrineWalls,entrance,parking]) {
+  for (const group of [perimeterFence,sharedGatehouseWalls,guard,latrineWalls,entrance,parking,...bunkGroups]) {
     group.traverse(mesh=>{
       if (mesh.isMesh && !mesh.isInstancedMesh && mesh.geometry.type==='BoxGeometry') colliders.push(mesh);
     });
