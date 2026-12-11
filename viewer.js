@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=tap-inspect';
+import { mountViewerControls } from './controls.js?v=pinch-guide';
 import { createExploreMode } from './explore.js?v=explore-movement';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,600);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
@@ -614,7 +614,13 @@ renderer.domElement.onpointermove=e=>{if(drag&&walking){yaw-=(e.clientX-drag[0])
 renderer.domElement.onpointerup=()=>drag=null;
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
 let clock=new T.Clock();
-renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);exploreMode.update(dt);updateLabels();renderExtensionFrame()});
+let firstRender = true;
+renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);exploreMode.update(dt);updateLabels();renderExtensionFrame();
+  if (firstRender) {
+    firstRender = false;
+    interfaceControls.showGestureGuide();
+  }
+});
 
 const study=new T.Group();building.add(study);study.visible=false;
 const concreteMat=mat(0xaab5bf), footingMat=mat(0xb69b78);

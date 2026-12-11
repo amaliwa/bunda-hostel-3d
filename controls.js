@@ -209,13 +209,12 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   syncLayers(true,true);
   syncSunlight();
   selectTab('building');
-  showGestureGuide(container,icon);
-  return { collapse:()=>collapseDock(true) };
+  return { collapse:()=>collapseDock(true), showGestureGuide:()=>showGestureGuide(container,icon) };
 }
 
 
 function showGestureGuide(container,icon) {
-  const storageKey = 'bunda-gesture-guide-seen';
+  const storageKey = 'bunda-gesture-guide-seen-v2';
   try {
     if (sessionStorage.getItem(storageKey)) return;
     sessionStorage.setItem(storageKey,'1');
@@ -226,9 +225,13 @@ function showGestureGuide(container,icon) {
   const guide = document.createElement('div');
   guide.className = 'viewer-glass viewer-gesture-guide';
   guide.setAttribute('role','note');
+  const animatePinch = matchMedia('(pointer:coarse) and (prefers-reduced-motion:no-preference)').matches;
+  const pinch = animatePinch
+    ? '<img class="viewer-pinch-animation" src="./assets/pinch-out.gif" width="57" height="57" alt="" decoding="async">'
+    : icon('pinch');
   guide.innerHTML = `
     <span>${icon('drag')} Drag to rotate</span>
-    <span class="viewer-gesture-touch">${icon('pinch')} Pinch to zoom</span>
+    <span class="viewer-gesture-touch">${pinch} Pinch to zoom</span>
     <span class="viewer-gesture-mouse">${icon('scroll')} Scroll to zoom</span>`;
   container.append(guide);
 
