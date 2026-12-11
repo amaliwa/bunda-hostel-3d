@@ -162,14 +162,14 @@ export function createExploreMode({scene,camera,canvas,container}) {
 
     const previousX = feet.x, previousZ = feet.z;
     const slices = Math.max(1,Math.ceil(velocity.length()*dt/.085));
+    const dx = velocity.x*dt/slices, dz = velocity.z*dt/slices;
+    function tryMove(x,z) {
+      const y = Math.max(feet.y,floorAt(x,feet.y,z));
+      if (!blocked(x,y,z)) feet.set(x,y,z);
+    }
     for (let i=0;i<slices;i++) {
-      const x = feet.x+velocity.x*dt/slices, z = feet.z+velocity.z*dt/slices;
-      for (const [testX,testZ] of [[x,feet.z],[feet.x,z]]) {
-        const level = floorAt(testX,feet.y,testZ);
-        const testY = Math.max(feet.y,level);
-        if (blocked(testX,testY,testZ)) continue;
-        feet.set(testX,testY,testZ);
-      }
+      if (dx) tryMove(feet.x+dx,feet.z);
+      if (dz) tryMove(feet.x,feet.z+dz);
     }
     const level = floorAt(feet.x,feet.y,feet.z);
     fallSpeed -= 9.8*dt;
