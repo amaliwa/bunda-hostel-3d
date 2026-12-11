@@ -47,10 +47,6 @@ export function createExploreMode({scene,camera,canvas,container}) {
   hud.className = 'explore-hud';
   hud.hidden = true;
   hud.innerHTML = `
-    <div class="explore-instructions viewer-glass">
-      <span class="explore-touch">Thumbstick to move · Drag the scene to look</span>
-      <span class="explore-mouse">WASD or arrow keys to move · Drag to look</span>
-    </div>
     <div class="explore-stick" aria-hidden="true"><span></span></div>
     <button type="button" class="explore-run" aria-pressed="false">Run</button>`;
   container.append(hud);

@@ -4,6 +4,8 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
     drag:'M3 6h18M6 3 3 6l3 3m12-6 3 3-3 3M9 16v-4a1.5 1.5 0 0 1 3 0v2h4a2 2 0 0 1 2 2v2a4 4 0 0 1-4 4h-2a4 4 0 0 1-3-1.5l-2-2.6A1.4 1.4 0 0 1 9 16Z',
     pinch:'M8 8 3 3m0 4V3h4m9 13 5 5m-4 0h4v-4M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm8 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+    thumbstick:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+    keyboard:'M3 6h18v12H3zM6 10h1m3 0h1m3 0h1m3 0h1M6 14h1m3 0h8',
     scroll:'M8 7a4 4 0 0 1 8 0v10a4 4 0 0 1-8 0zM12 7v4',
     ground:'M4 4h16v15H4zM4 11h16M2 22h20M8 15h8',
     first:'M4 4h16v15H4zM4 11h16M2 22h20M8 7.5h8',
@@ -186,7 +188,8 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     button.setAttribute('aria-pressed',String(exploring));
     $('dock-reset').hidden = dockUI.hidden = exploring;
     setExplore(exploring,extension);
-    if (!exploring) syncLayers(true);
+    if (exploring) showGestureGuide(container,icon,'explore');
+    else syncLayers(true);
   }
   $('viewer-explore').onclick = toggleExplore;
   addEventListener('keydown',event=>{if (exploring && event.key==='Escape') toggleExplore();});
@@ -213,8 +216,8 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
 }
 
 
-function showGestureGuide(container,icon) {
-  const storageKey = 'bunda-gesture-guide-seen-v3';
+function showGestureGuide(container,icon,mode='orbit') {
+  const storageKey = `bunda-controls-guide:${mode}`;
   try {
     if (sessionStorage.getItem(storageKey)) return;
     sessionStorage.setItem(storageKey,'1');
@@ -225,18 +228,19 @@ function showGestureGuide(container,icon) {
   const guide = document.createElement('div');
   guide.className = 'viewer-glass viewer-gesture-guide';
   guide.setAttribute('role','note');
-  const animatePinch = matchMedia('(pointer:coarse) and (prefers-reduced-motion:no-preference)').matches;
+  const touch = matchMedia('(pointer:coarse)').matches;
+  const animatePinch = touch && !matchMedia('(prefers-reduced-motion:reduce)').matches;
   const pinch = animatePinch
-    ? '<img class="viewer-pinch-animation" src="./assets/pinch-out.webp" width="57" height="57" alt="" decoding="async">'
+    ? '<img class="viewer-pinch-animation" src="./assets/pinch-out.webp" width="64" height="64" alt="" decoding="async">'
     : icon('pinch');
-  guide.innerHTML = `
-    <span>${icon('drag')} Drag to rotate</span>
-    <span class="viewer-gesture-touch">${pinch} Pinch to zoom</span>
-    <span class="viewer-gesture-mouse">${icon('scroll')} Scroll to zoom</span>`;
+  const cues = mode==='explore'
+    ? [[icon(touch?'thumbstick':'keyboard'),touch?'Thumbstick to move':'WASD or arrows to move'],[icon('drag'),'Drag to look']]
+    : [[icon('drag'),'Drag to rotate'],[touch?pinch:icon('scroll'),touch?'Pinch to zoom':'Scroll to zoom']];
+  guide.innerHTML = cues.map(([glyph,text])=>`<div class="viewer-gesture-cue"><div>${glyph}</div><span>${text}</span></div>`).join('');
   container.append(guide);
 
   const listeners = new AbortController();
-  const timer = setTimeout(dismiss,3500);
+  const timer = setTimeout(dismiss,4000);
   function dismiss() {
     clearTimeout(timer);
     listeners.abort();
