@@ -382,6 +382,20 @@ function defaultCameraPosition() {
   const portraitFit = T.MathUtils.clamp(.74/camera.aspect,1,1.65);
   return DEFAULT_CAM.clone().sub(DEFAULT_TARGET).multiplyScalar(portraitFit).add(DEFAULT_TARGET);
 }
+function groundSiteCamera() {
+  const corners = pts.map(([x,z])=>new T.Vector3(x,2.1,z));
+  const target = new T.Box3().setFromPoints(corners).getCenter(new T.Vector3());
+  const back = DEFAULT_CAM.clone().sub(DEFAULT_TARGET).normalize();
+  const right = new T.Vector3().crossVectors(camera.up,back).normalize();
+  const up = new T.Vector3().crossVectors(back,right);
+  const vertical = Math.tan(T.MathUtils.degToRad(camera.fov/2))*.72;
+  const horizontal = vertical*camera.aspect;
+  const distance = Math.max(...corners.map(corner=>{
+    const delta = corner.clone().sub(target);
+    return delta.dot(back)+Math.max(Math.abs(delta.dot(right))/horizontal,Math.abs(delta.dot(up))/vertical);
+  }));
+  return {target,position:target.clone().addScaledVector(back,distance)};
+}
 camera.position.copy(defaultCameraPosition());
 orbit.target.copy(DEFAULT_TARGET);
 orbit.update();
@@ -875,6 +889,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   const site = scope==='site';
   const hostel = site || scope==='hostel';
   const allFloors = site || floor==='all';
+  const groundWithFence = scope==='hostel' && floor==='ground';
   const foundation = scope==='hostel' && floor==='foundation';
   const gatehouse = site || scope==='gatehouse';
   const tankScope = scope==='tank';
@@ -897,14 +912,17 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   context.visible = !foundation;
   court.visible = !foundation;
   guard.visible = gatehouse;
-  perimeterFence.visible = (site || fenceScope) && layers.walls;
-  sharedGatehouseWalls.visible = (gatehouse || fenceScope) && layers.walls;
+  perimeterFence.visible = (site || fenceScope || groundWithFence) && layers.walls;
+  sharedGatehouseWalls.visible = (gatehouse || fenceScope || groundWithFence) && layers.walls;
   for (const mesh of guard.children) if (mesh.material===fence) mesh.visible = layers.walls;
   futureWater.visible = site || tankScope;
   clotheslines.visible = site || tankScope || (scope==='hostel' && !foundation);
   earlySite.visible = site || tankScope || scope==='hostel' && !foundation;
   showParking(site);
-  labels.visible = site || fenceScope;
+  labels.visible = site || fenceScope || groundWithFence;
+  for (const {sp,corner} of labelItems) {
+    if (sp.parent===labels && !siteLabels.includes(sp)) sp.visible = !groundWithFence || corner;
+  }
   sandLabel.visible = site;
   siteLabels.forEach(sprite=>{sprite.visible=site;});
   wallMeshes.forEach(mesh=>{mesh.visible=layers.walls;});
@@ -937,13 +955,13 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
           : latrineScope?new T.Vector3(latrineX,1.15,latrineZ):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
       if (scope==='hostel' && camera.aspect<.85) offset.multiplyScalar(.85/Math.max(camera.aspect,.45));
-      const position = target.clone().add(offset);
+      const framing = groundWithFence ? groundSiteCamera() : {target,position:target.clone().add(offset)};
       if (instant) {
         cameraTween = null;
-        camera.position.copy(position);
-        orbit.target.copy(target);
+        camera.position.copy(framing.position);
+        orbit.target.copy(framing.target);
         orbit.update();
-      } else glideTo(position,target);
+      } else glideTo(framing.position,framing.target);
     }
   }
   return {xray,enabled};
