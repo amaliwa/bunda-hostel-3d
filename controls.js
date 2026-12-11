@@ -50,7 +50,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   container.append(header,dockUI);
 
 
-  const defaults = {walls:true,roof:true,appliances:true};
+  const defaults = {walls:true,roof:false,appliances:true};
   const buildingLayers = new Map();
   const systems = {plumbing:false,electrical:false};
   let scope = 'site', floor = 'all';
