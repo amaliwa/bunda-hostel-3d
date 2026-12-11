@@ -5,6 +5,11 @@ const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=m
 const B=pts[1], A=pts[0], C=pts[2], D=pts[3];
 const unit=(a,b)=>{let d=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
 const u=unit(D,C),v=unit(D,A);const P=(x,z)=>[D[0]+u[0]*x+v[0]*z,D[1]+u[1]*x+v[1]*z];
+const sitePoint = (along,inward) => [
+  D[0]+v[0]*along-v[1]*inward,
+  D[1]+v[1]*along+v[0]*inward,
+];
+const parkingBay = {x:14,z:11,length:5,width:2.6,count:3};
 const L=6.375,W=3.96;const gateStart=5.5,gateWidth=4;const cd=unit(C,D);const G=d=>[C[0]+cd[0]*d,C[1]+cd[1]*d];
 const perimeterFence = new T.Group();
 scene.add(perimeterFence);
@@ -27,6 +32,33 @@ line(guard,P(L,0),P(L,W),2.7,fence); // new end wall
 function guardFront(a,b,h=2.7,y=0){line(guard,P(a,W),P(b,W),h,fence,y)}
 // Office nearest the gate, storage towards D. Dimensions along skew survey axes.
 guardFront(0,.35);guardFront(1.55,2.65);guardFront(3.55,3.85);guardFront(5.35,L);guardFront(.35,1.55,.6,2.1);guardFront(2.65,3.55,.6,2.1);guardFront(3.85,5.35,.9,0);guardFront(3.85,5.35,.6,2.1);line(guard,P(2.53,0),P(2.53,W),2.7,fence,0,.115);
+// Staggered block courses follow each existing fence and gatehouse wall segment.
+const siteBlockGeometry = new T.BoxGeometry(1,1,1);
+const siteBlockMaterial = mat(0x9a9890);
+const siteBlockTransform = new T.Object3D();
+for (const wallMesh of [...perimeterFence.children,...sharedGatehouseWalls.children,...guard.children]) {
+  if (wallMesh.material!==fence) continue;
+  const {width,height,depth} = wallMesh.geometry.parameters;
+  const blocks = [];
+  for (let row=0;row<Math.ceil(height/.2);row++) {
+    const base = row*.2;
+    const blockHeight = Math.min(.19,height-base);
+    for (let start=-(row%2)*.2;start<width;start+=.4) {
+      const left = Math.max(0,start);
+      const right = Math.min(width,start+.39);
+      if (right-left>.012) blocks.push([left,right,base,blockHeight]);
+    }
+  }
+  const courses = new T.InstancedMesh(siteBlockGeometry,siteBlockMaterial,blocks.length);
+  blocks.forEach(([left,right,base,blockHeight],index)=>{
+    siteBlockTransform.position.set((left+right-width)/2,base+(blockHeight-height)/2,0);
+    siteBlockTransform.scale.set(right-left,blockHeight,depth+.012);
+    siteBlockTransform.updateMatrix();
+    courses.setMatrixAt(index,siteBlockTransform.matrix);
+    courses.setColorAt(index,new T.Color().setScalar(.87+((index*13)%16)/100));
+  });
+  wallMesh.add(courses);
+}
 // Roof plane slopes toward compound; no overhang beyond surveyed boundary.
 const corners=[P(0,0),P(L,0),P(L,W+.12),P(0,W+.12)];const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(corners.flatMap((p,i)=>[p[0],i<2?3.12:2.75,p[1]]),3));rg.setIndex([0,1,2,0,2,3]);rg.computeVertexNormals();const rm=roofmat.clone();rm.side=T.DoubleSide;guardRoof.add(new T.Mesh(rg,rm));
 line(scene,[-51,6],[-39,-13],.03,earth,-.01,5);
@@ -34,7 +66,10 @@ line(scene,[-51,6],[-39,-13],.03,earth,-.01,5);
 const entry=G(gateStart+gateWidth/2);const court=new T.Group();scene.add(court);
 const sandCanvas=document.createElement('canvas');sandCanvas.width=sandCanvas.height=256;const pc=sandCanvas.getContext('2d');pc.fillStyle='#c4a477';pc.fillRect(0,0,256,256);let seed=42;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}for(let i=0;i<19000;i++){let v=rnd();pc.fillStyle=v<.45?'rgba(112,83,48,.13)':v<.8?'rgba(244,218,169,.24)':'rgba(166,128,79,.18)';pc.fillRect(rnd()*256,rnd()*256,1+rnd()*2,1+rnd()*2);}const tex=new T.CanvasTexture(sandCanvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;const courtMat=new T.MeshStandardMaterial({map:tex,roughness:1});
 function clipBand(poly,axis,k,keep){let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],da=keep*(a[axis]-k),db=keep*(b[axis]-k);if(da>=0)out.push(a);if((da>=0)!=(db>=0)){let t=da/(da-db);out.push(a.map((v,j)=>v+(b[j]-v)*t))}}return out;}
-function rebuildCourt(){for(const child of court.children)child.geometry.dispose();court.clear();building.updateMatrixWorld(true);let local=pts.map(p=>{let q=building.worldToLocal(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let band=clipBand(clipBand(clipBand(clipBand(local,0,-7,1),0,-2.537,-1),1,0,1),1,14.46,-1);if(band.length>=3){let world=band.map(p=>{let q=building.localToWorld(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let mesh=poly(court,world,.035,courtMat);let uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);uv.needsUpdate=true;mesh.receiveShadow=true;}let target=building.localToWorld(new T.Vector3(-5,0,loungeDoorCenter));let drive=[entry,[-33,7],[target.x,target.z]];for(let i=0;i<drive.length-1;i++)line(court,drive[i],drive[i+1],.025,courtMat,.005,4);}
+function rebuildCourt(){for(const child of court.children)child.geometry.dispose();court.clear();building.updateMatrixWorld(true);let local=pts.map(p=>{let q=building.worldToLocal(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let band=clipBand(clipBand(clipBand(clipBand(local,0,-7,1),0,-2.537,-1),1,0,1),1,14.46,-1);if(band.length>=3){let world=band.map(p=>{let q=building.localToWorld(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let mesh=poly(court,world,.035,courtMat);let uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);uv.needsUpdate=true;mesh.receiveShadow=true;}const [parkingX,parkingZ] = sitePoint(parkingBay.x+.2,parkingBay.z+parkingBay.width*parkingBay.count/2);
+  const driveway = line(court,entry,[parkingX,parkingZ],.025,courtMat,.006,3.6);
+  driveway.receiveShadow = true;
+}
 const building=new T.Group();building.position.set(-18,0,12);scene.add(building);const ground=new T.Group(),upper=new T.Group(),roofs=new T.Group();building.add(ground,upper,roofs);upper.position.y=3.2;
 // Plan axes follow PDF page 11: lounge above bedroom wing, service wing on right.
 const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const wallDetails=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if(g===ground&&h===2.7&&base===0){wallDetails.push(box(g,x,z,2.7,w,d,.2,mortar));}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);wallDetails.push(box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6))}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
@@ -242,15 +277,19 @@ const earlySite=new T.Group(),futureWater=new T.Group();earlySite.userData.inspe
 // Locate the candidate beside the laundry using the default lease alignment.
 const waterAlong = hostelSite.along + 11.7;
 const waterInward = hostelSite.inward + 7.6;
-const bx = D[0] + v[0]*waterAlong - v[1]*waterInward;
-const bz = D[1] + v[1]*waterAlong + v[0]*waterInward;
+const [bx,bz] = sitePoint(waterAlong,waterInward);
 box(earlySite,bx-.65,bz-.65,0,1.3,1.3,.12,slab);box(earlySite,bx-.10,bz-.10,.12,.20,.20,1.05,metal);line(earlySite,[bx,bz],[bx+.48,bz],.08,metal,1.1,.08);line(earlySite,[bx,bz],[bx-.45,bz],.07,metal,.9,.07);
 // The provisional pit latrine has been removed pending a new location.
-const waterLabel=label('Chitsime (provisional)',bx,bz,1.6);
-waterLabel.userData.inspect.detail = 'Candidate water point near the laundry. Siting remains provisional.';
+const boreholeHead = new T.Mesh(new T.CylinderGeometry(.16,.16,.16,16),metal);
+boreholeHead.position.set(bx,.20,bz);
+boreholeHead.userData.inspect = {title:'Chitsime borehole',detail:'Provisional borehole near the laundry and future tank.'};
+earlySite.add(boreholeHead);
+const waterLabel=label('Chitsime borehole (provisional)',bx,bz,1.6);
+waterLabel.userData.inspect.detail = boreholeHead.userData.inspect.detail;
 earlySite.add(waterLabel);
 $('sitephase').options[0].textContent='1 · Fence & water';
-const tx=-11.3,tz=34.5;for(let x of [tx-1,tx+1])for(let z of [tz-1,tz+1])box(futureWater,x,z,0,.12,.12,5,metal);box(futureWater,tx-1.15,tz-1.15,4.95,2.3,2.3,.15,metal);let tank=new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303c38));tank.position.set(tx,5.925,tz);futureWater.add(tank);let tl=label('Future water tank',tx,tz,7);futureWater.add(tl);
+const [tx,tz] = sitePoint(waterAlong,waterInward+4.5);
+for(let x of [tx-1,tx+1])for(let z of [tz-1,tz+1])box(futureWater,x,z,0,.12,.12,5,metal);box(futureWater,tx-1.15,tz-1.15,4.95,2.3,2.3,.15,metal);let tank=new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303c38));tank.position.set(tx,5.925,tz);futureWater.add(tank);let tl=label('Future water tank',tx,tz,7);futureWater.add(tl);
 const siteLabels=labelItems.filter(a=>a.sp.material.map&&a.sp.position.y===3.2).map(a=>a.sp);
 function sitePhase(){let n=Number($('sitephase').value);building.visible=n>=3;guard.visible=n>=2;siteLabels.forEach(o=>o.visible=n>=2);futureWater.visible=n===4;}
 $('sitephase').onchange=sitePhase;sitePhase();
@@ -312,9 +351,9 @@ const parking = new T.Group();
 parking.position.set(D[0],0,D[1]);
 parking.rotation.y = -Math.atan2(v[1],v[0]);
 scene.add(parking);
-const bay = {x:14,z:11,length:5,width:2.6,count:3};
+const bay = parkingBay;
 const marking = mat(0xeee9db);
-const parkingSurface = mat(0x847b6c);
+const parkingSurface = courtMat;
 const tyre = mat(0x292b2a);
 const cars = [0x426077,0xd6d7d2,0x775342];
 box(parking,bay.x,bay.z,.033,bay.length,bay.width*bay.count,.025,parkingSurface);
@@ -436,8 +475,9 @@ function setViewerView({scope,floor,layers,focus}) {
   perimeterFence.visible = (site || fenceScope) && layers.walls;
   sharedGatehouseWalls.visible = (gatehouse || fenceScope) && layers.walls;
   for (const mesh of guard.children) if (mesh.material===fence) mesh.visible = layers.walls;
-  futureWater.visible = tankScope;
-  earlySite.visible = site || scope==='hostel' && !foundation;
+  futureWater.visible = site || tankScope;
+  earlySite.visible = site || tankScope || scope==='hostel' && !foundation;
+  showParking(site);
   labels.visible = site || fenceScope;
   sandLabel.visible = site;
   siteLabels.forEach(sprite=>{sprite.visible=site;});
@@ -462,7 +502,7 @@ function setViewerView({scope,floor,layers,focus}) {
       const [gateX,gateZ] = P(L/2,W/2);
       const target = scope==='hostel'
         ? building.localToWorld(new T.Vector3(3.7,floor==='first'?3.2:0,7.23))
-        : tankScope?new T.Vector3(tx,2.5,tz):new T.Vector3(gateX,1.2,gateZ);
+        : tankScope?new T.Vector3((tx+bx)/2,2.5,(tz+bz)/2):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):new T.Vector3(-9,9,8);
       glideTo(target.clone().add(offset),target);
     }
