@@ -2,6 +2,9 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const $ = id => document.getElementById(id);
   const iconPaths = {
     building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
+    drag:'M3 6h18M6 3 3 6l3 3m12-6 3 3-3 3M9 16v-4a1.5 1.5 0 0 1 3 0v2h4a2 2 0 0 1 2 2v2a4 4 0 0 1-4 4h-2a4 4 0 0 1-3-1.5l-2-2.6A1.4 1.4 0 0 1 9 16Z',
+    pinch:'M8 8 3 3m0 4V3h4m9 13 5 5m-4 0h4v-4M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm8 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+    scroll:'M8 7a4 4 0 0 1 8 0v10a4 4 0 0 1-8 0zM12 7v4',
     chevron:'m6 15 6-6 6 6',
     reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
     walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
@@ -188,5 +191,38 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   syncLayers(true,true);
   syncSunlight();
   selectTab('building');
+  showGestureGuide(container,icon);
   return { collapse:()=>collapseDock(true) };
+}
+
+
+function showGestureGuide(container,icon) {
+  const storageKey = 'bunda-gesture-guide-seen';
+  try {
+    if (sessionStorage.getItem(storageKey)) return;
+    sessionStorage.setItem(storageKey,'1');
+  } catch {
+    // The guide can still run when session storage is unavailable.
+  }
+
+  const guide = document.createElement('div');
+  guide.className = 'viewer-glass viewer-gesture-guide';
+  guide.setAttribute('role','note');
+  guide.innerHTML = `
+    <span>${icon('drag')} Drag to rotate</span>
+    <span class="viewer-gesture-touch">${icon('pinch')} Pinch to zoom</span>
+    <span class="viewer-gesture-mouse">${icon('scroll')} Scroll to zoom</span>`;
+  container.append(guide);
+
+  const listeners = new AbortController();
+  const timer = setTimeout(dismiss,3500);
+  function dismiss() {
+    clearTimeout(timer);
+    listeners.abort();
+    guide.classList.add('is-dismissing');
+    setTimeout(()=>guide.remove(),200);
+  }
+  for (const event of ['pointerdown','wheel','keydown']) {
+    document.addEventListener(event,dismiss,{capture:true,passive:true,signal:listeners.signal});
+  }
 }

@@ -50,3 +50,17 @@ body.viewer-ready #panel,body.viewer-ready #showPanel{display:none!important}
 body.viewer-ready #inspectCard{top:calc(max(12px,env(safe-area-inset-top)) + 68px);bottom:auto}
 @media(max-width:370px){.viewer-tabs button svg{display:none}.viewer-dock{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.viewer-glass button,.viewer-dock .viewer-grip,.viewer-grip svg,.viewer-dock-content,.viewer-dock-inner>div{transition:none}}
+
+
+.viewer-gesture-guide{top:calc(max(12px,env(safe-area-inset-top)) + 68px);display:flex;gap:12px;align-items:center;justify-content:center;max-width:calc(100% - 24px);width:max-content;padding:7px 11px;border-radius:16px;background:#f7f4ebeb;font-size:13px;font-weight:550;line-height:1.1;pointer-events:none;transition:opacity .18s ease}
+.viewer-gesture-guide span{display:flex;align-items:center;gap:5px}
+.viewer-gesture-guide svg{width:18px;height:18px;color:#174536}
+.viewer-gesture-guide span+span{border-inline-start:1px solid #476a5540;padding-inline-start:12px}
+.viewer-gesture-guide .viewer-gesture-touch{display:none}
+.viewer-gesture-guide.is-dismissing{opacity:0}
+@media(pointer:coarse){.viewer-gesture-guide .viewer-gesture-touch{display:flex}.viewer-gesture-guide .viewer-gesture-mouse{display:none}}
+@media(prefers-reduced-motion:no-preference){
+  .viewer-gesture-guide span:first-child svg{animation:viewer-drag-hint .65s ease-in-out .25s}
+}
+@keyframes viewer-drag-hint{35%{transform:translateX(-3px)}70%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.viewer-gesture-guide{transition:none}}
