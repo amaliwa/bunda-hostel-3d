@@ -319,6 +319,49 @@ line(context,[37,-100],[44,105],.04,asphalt,-.015,7);
 for(let z=-95;z<100;z+=8)line(context,[40.5+(z/205)*7,z],[40.5+((z+3)/205)*7,z+3],.01,white,.03,.12);
 function road(points,width){for(let i=1;i<points.length;i++)line(context,points[i-1],points[i],.035,dirt,-.01,width)}
 road([[39,-55],[-12,-55],[-40,-30],[-39,-13],[-51,6],[-56,30],[-39,65],[10,75],[43,70]],4.5);
+// Reference alignment from the map screenshots. Keep the road outside the lease.
+const cbDirection = unit(C,B);
+const cbOffset = ([x,z])=>[x-cbDirection[1]*3.7,z+cbDirection[0]*3.7];
+const s125JunctionZ = 53;
+const s125X = z=>37+(z+100)*7/205;
+const cbRoadPoints = [[-52.25,12],cbOffset(C),cbOffset(B),[1,48],[15,51],[28,52],[s125X(s125JunctionZ),s125JunctionZ]];
+const cbRoad = new T.Group();
+cbRoad.userData.inspect = {title:'C–B dirt road',detail:'Outside the C–B fence, connecting the Pamanda access road to S125. Alignment is approximate.'};
+context.add(cbRoad);
+function ribbonEdge(points,offset) {
+  return points.map(([x,z],index)=>{
+    const before = unit(points[Math.max(0,index-1)],points[Math.max(1,index)]);
+    const after = unit(points[Math.min(index,points.length-2)],points[Math.min(index+1,points.length-1)]);
+    const bisector = new T.Vector2(-before[1]-after[1],before[0]+after[0]).normalize();
+    const distance = offset / bisector.dot(new T.Vector2(-after[1],after[0]));
+    return [x+bisector.x*distance,z+bisector.y*distance];
+  });
+}
+const cbRoadSurface = poly(cbRoad,[...ribbonEdge(cbRoadPoints,-2.1),...ribbonEdge(cbRoadPoints,2.1).reverse()],.018,dirt);
+cbRoadSurface.receiveShadow = true;
+// Two roadside tree landmarks, placed beside the track clear of the fence.
+const roadsideLeaves = mat(0x52683d);
+for (const [x,z,height,spread] of [[-8.5,49,4.8,3],[-3,50.2,3.1,1.75],[19,55.5,4.3,2.65]]) {
+  const tree = new T.Group();
+  tree.position.set(x,0,z);
+  context.add(tree);
+  const trunk = new T.Mesh(new T.CylinderGeometry(.15,.25,height*.63,8),wood);
+  trunk.position.y = height*.315;
+  tree.add(trunk);
+  for (const [dx,dy,dz,scale] of [[0,0,0,1],[-.44,-.08,.24,.69],[.38,-.08,-.28,.65]]) {
+    const crown = new T.Mesh(new T.IcosahedronGeometry(1,2),roadsideLeaves);
+    crown.position.set(dx*spread,height+dy*spread,dz*spread);
+    crown.scale.set(spread*scale,spread*scale*.7,spread*scale);
+    tree.add(crown);
+  }
+}
+const shopWall = mat(0xd4c2a5), shopFront = mat(0x57493d), shopRoof = mat(0x716d61);
+for (const [x,z] of [[33,42],[30,57],[34,63]]) {
+  box(context,x,z,0,4,4,2.45,shopWall);
+  box(context,x-.18,z-.18,2.45,4.36,4.36,.2,shopRoof);
+  box(context,x+3.99,z+.75,.15,.035,2.5,1.75,shopFront);
+  box(context,x+3.85,z+.12,2.04,.95,3.76,.14,roofmat);
+}
 // Restore the original Pamanda tree stand outside the plot across the access road.
 const pamanda = new T.Group();
 pamanda.userData.inspect = {title:'Pamanda graveyard',detail:'Schematic woodland landmark outside the lease plot'};
@@ -354,7 +397,9 @@ for(let i=0;i<12;i++){let x=6+(i%3)*10,z=-35+Math.floor(i/3)*19;box(context,x,z,
 const labels=new T.Group();scene.add(labels);const labelItems=[];
 function label(text,x,z,y=.25,corner=false){let cv=document.createElement('canvas');let c=cv.getContext('2d');c.font='600 44px sans-serif';cv.width=Math.ceil(c.measureText(text).width)+24;cv.height=64;c=cv.getContext('2d');c.font='600 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.8)';c.strokeText(text,cv.width/2,32);c.fillStyle='#26372d';c.fillText(text,cv.width/2,32);let tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;let sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthTest:true,depthWrite:false}));sp.position.set(x,y,z);sp.userData.inspect={title:text,detail:corner?'Survey corner marker':'3D location label'};labels.add(sp);labelItems.push({sp,ratio:cv.width/64,corner});return sp;}
 for(const [i,p] of pts.entries()){let marker=new T.Mesh(new T.CylinderGeometry(.22,.22,.12,16),mat(0xd9b75b));marker.position.set(p[0],2.16,p[1]);labels.add(marker);label('ABCD'[i],p[0],p[1],2.65,true);}
-label('S125 (approx.)',42,-15);label('Pamanda',-65,12,7.4);label('Main Gate',entry[0],entry[1],2.3);let pg=G(11.6);label('Small Gate',pg[0],pg[1],1.2);let sec=P(4.4,2),store=P(1.25,2);label('Gatehouse',(sec[0]+store[0])/2,(sec[1]+store[1])/2,3.2);label('Kapinga',-13,32);const sandLabel=label('Open Space',-20,8);label('Access road',-46,-2);document.getElementById('labels').setAttribute('aria-pressed','true');document.getElementById('labels').onclick=()=>{labels.visible=!labels.visible;document.getElementById('labels').textContent='Labels: '+(labels.visible?'on':'off');document.getElementById('labels').setAttribute('aria-pressed',String(labels.visible));};
+label('S125',s125X(s125JunctionZ)+2,s125JunctionZ+6,.4);
+label('Trading centre',31,61,3);label('Pamanda',-65,12,7.4);label('Main Gate',entry[0],entry[1],2.3);let pg=G(11.6);label('Small Gate',pg[0],pg[1],1.2);let sec=P(4.4,2),store=P(1.25,2);label('Gatehouse',(sec[0]+store[0])/2,(sec[1]+store[1])/2,3.2);label('Kapinga',-13,32);const sandLabel=label('Open Space',-20,8);const pamandaRoadLabel = label('Pamanda access road',-47,-3,.35);
+const cbRoadLabel = label('C–B dirt road',-30,28.3,.35);document.getElementById('labels').setAttribute('aria-pressed','true');document.getElementById('labels').onclick=()=>{labels.visible=!labels.visible;document.getElementById('labels').textContent='Labels: '+(labels.visible?'on':'off');document.getElementById('labels').setAttribute('aria-pressed',String(labels.visible));};
 const labelWorldPosition = new T.Vector3();
 function updateLabels(){for(const item of labelItems){const {sp,ratio,corner,dimension}=item;let d=camera.position.distanceTo(sp.getWorldPosition(labelWorldPosition));let h=Math.min(dimension?6:sp.parent===labels?2.2:.38,Math.max(.12,d*2*Math.tan(Math.PI/6)*(dimension?19:corner?20:15)/innerHeight));sp.scale.set(h*ratio,h,1);sp.material.opacity=item.room?T.MathUtils.smoothstep(58-d,0,24):1;}}
 // Concept placement measured from D along D–A and inward from that boundary.
@@ -384,8 +429,8 @@ function defaultCameraPosition() {
   const portraitFit = T.MathUtils.clamp(.74/camera.aspect,1,1.65);
   return DEFAULT_CAM.clone().sub(DEFAULT_TARGET).multiplyScalar(portraitFit).add(DEFAULT_TARGET);
 }
-function groundSiteCamera() {
-  const corners = pts.map(([x,z])=>new T.Vector3(x,2.1,z));
+function frameSite(points) {
+  const corners = points.map(([x,z])=>new T.Vector3(x,2.1,z));
   const target = new T.Box3().setFromPoints(corners).getCenter(new T.Vector3());
   const back = DEFAULT_CAM.clone().sub(DEFAULT_TARGET).normalize();
   const right = new T.Vector3().crossVectors(camera.up,back).normalize();
@@ -923,7 +968,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   showParking(site);
   labels.visible = site || fenceScope || groundWithFence;
   for (const {sp,corner} of labelItems) {
-    if (sp.parent===labels && !siteLabels.includes(sp)) sp.visible = !groundWithFence || corner;
+    if (sp.parent===labels && !siteLabels.includes(sp)) sp.visible = !groundWithFence || corner || sp===cbRoadLabel || sp===pamandaRoadLabel;
   }
   sandLabel.visible = site;
   siteLabels.forEach(sprite=>{sprite.visible=site;});
@@ -947,7 +992,10 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   }
   if (focus) {
     inspectCard.hidden = true;
-    if (site) glideTo(defaultCameraPosition(),DEFAULT_TARGET);
+    if (site) {
+      const {target,position} = frameSite([...pts,...cbRoadPoints,[-85,39],[-79,-9],[46,64]]);
+      glideTo(position,target);
+    }
     else if (fenceScope) $('top').click();
     else {
       const [gateX,gateZ] = P(L/2,W/2);
@@ -957,7 +1005,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
           : latrineScope?new T.Vector3(latrineX,1.15,latrineZ):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
       if (scope==='hostel' && camera.aspect<.85) offset.multiplyScalar(.85/Math.max(camera.aspect,.45));
-      const framing = groundWithFence ? groundSiteCamera() : {target,position:target.clone().add(offset)};
+      const framing = groundWithFence ? frameSite([...pts,cbOffset(C),cbOffset(B)]) : {target,position:target.clone().add(offset)};
       if (instant) {
         cameraTween = null;
         camera.position.copy(framing.position);
