@@ -12,6 +12,8 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     site:'m3 6 11-3 7 5-4 12-13-2zM9 14v-4l3-2 3 2v4z',
     settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-7 0v6',
     extension:'M12 4H4v16h16v-8M17 3v8m-4-4h8',
+    pause:'M9 5v14M15 5v14',
+    play:'m8 5 11 7-11 7z',
     chevron:'m6 15 6-6 6 6',
     reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
     walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
@@ -50,7 +52,12 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
         ${tabNames.map(([id,glyph,title])=>`<button type="button" data-tab="${id}" aria-controls="viewer-${id}" aria-pressed="false">${icon(glyph)} ${title}</button>`).join('')}
       </div>
       <div id="viewer-building" data-pane="building">
-        <div class="viewer-strip" role="group" aria-label="Structure">${pills(scopes,'scope')}</div>
+        <div class="viewer-scope-carousel">
+          <div class="viewer-strip viewer-scope-viewport" role="group" aria-label="Structure">
+            <div class="viewer-scope-list">${pills(scopes,'scope')}</div>
+          </div>
+          <button type="button" class="viewer-scope-motion" aria-label="Pause structure carousel" hidden>${icon('pause')}</button>
+        </div>
         <p id="viewer-extension-note" hidden>Concept · One extra bedroom per floor and a shifted stair</p>
         <div class="viewer-strip viewer-floors" role="group" aria-label="Hostel floor" hidden>${pills(floors,'floor')}</div>
         <div class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Furnishings')}</div>
@@ -68,6 +75,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
       </div>
     </div>`;
   container.append(header,dockUI);
+  const scopeCarousel = mountScopeCarousel(dockUI,icon);
 
 
   const defaults = {walls:true,roof:false,appliances:false};
@@ -124,6 +132,10 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   function selectTab(tab) {
     dockUI.querySelectorAll('[data-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tab===tab)));
     dockUI.querySelectorAll('[data-pane]').forEach(panel=>{panel.hidden=panel.dataset.pane!==tab;});
+    syncCarouselVisibility();
+  }
+  function syncCarouselVisibility() {
+    scopeCarousel.setOpen(!dockUI.hidden && dockUI.dataset.collapsed!=='true' && !$('viewer-building').hidden);
   }
   const grip = dockUI.querySelector('.viewer-grip');
   const gripLabel = grip.querySelector('span');
@@ -132,6 +144,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     $('viewer-content').inert = collapsed;
     grip.setAttribute('aria-expanded',String(!collapsed));
     gripLabel.textContent = collapsed?'More controls':'Hide controls';
+    syncCarouselVisibility();
   }
   let pressY = null;
   let swiped = false;
@@ -187,6 +200,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     button.textContent = exploring?'Exit explore':'Explore';
     button.setAttribute('aria-pressed',String(exploring));
     $('dock-reset').hidden = dockUI.hidden = exploring;
+    syncCarouselVisibility();
     setExplore(exploring,extension);
     if (exploring) showGestureGuide(container,icon,'explore');
     else syncLayers(true);
@@ -215,6 +229,83 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   return { collapse:()=>collapseDock(true), showGestureGuide:()=>showGestureGuide(container,icon) };
 }
 
+
+function mountScopeCarousel(dock,icon) {
+  const carousel = dock.querySelector('.viewer-scope-carousel');
+  const strip = carousel.querySelector('.viewer-scope-viewport');
+  const original = strip.firstElementChild;
+  const duplicate = original.cloneNode(true);
+  duplicate.setAttribute('aria-hidden','true');
+  for (const button of duplicate.querySelectorAll('button')) button.tabIndex = -1;
+  duplicate.hidden = true;
+  strip.append(duplicate);
+  const motionButton = carousel.querySelector('.viewer-scope-motion');
+  const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
+  let frame = 0, previousTime = 0, repeatWidth = 0, offset = null;
+  let open = false, paused = false, hovered = false, focused = false, heldPointer = null, resumeAfter = 0;
+
+  function delayMotion() {
+    offset = null;
+    resumeAfter = performance.now()+3000;
+  }
+  strip.addEventListener('pointerenter',event=>{hovered = event.pointerType==='mouse';});
+  strip.addEventListener('pointerleave',()=>{hovered = false;});
+  strip.addEventListener('focusin',()=>{focused = true;});
+  strip.addEventListener('focusout',event=>{focused = strip.contains(event.relatedTarget);});
+  strip.addEventListener('pointerdown',event=>{heldPointer = event.pointerId;delayMotion();});
+  for (const type of ['pointerup','pointercancel']) {
+    addEventListener(type,event=>{
+      if (heldPointer!==event.pointerId) return;
+      heldPointer = null;
+      delayMotion();
+    });
+  }
+  strip.addEventListener('wheel',delayMotion,{passive:true});
+
+  motionButton.onclick = ()=>{
+    paused = !paused;
+    const label = paused?'Play structure carousel':'Pause structure carousel';
+    motionButton.setAttribute('aria-label',label);
+    motionButton.title = label;
+    motionButton.innerHTML = icon(paused?'play':'pause');
+    if (!paused) resumeAfter = 0;
+  };
+  motionButton.title = 'Pause structure carousel';
+
+  function tick(time) {
+    const elapsed = previousTime?Math.min(time-previousTime,50):0;
+    previousTime = time;
+    if (!paused && !hovered && !focused && heldPointer===null && time>=resumeAfter) {
+      offset = ((offset ?? strip.scrollLeft)+elapsed*.025)%repeatWidth;
+      strip.scrollLeft = offset;
+    } else offset = null;
+    frame = requestAnimationFrame(tick);
+  }
+
+  function refresh() {
+    const shouldLoop = open && !reducedMotion.matches && original.offsetWidth+4>carousel.clientWidth;
+    duplicate.hidden = motionButton.hidden = !shouldLoop;
+    if (!shouldLoop) {
+      cancelAnimationFrame(frame);
+      frame = previousTime = 0;
+      offset = null;
+      return;
+    }
+    repeatWidth = duplicate.offsetLeft-original.offsetLeft;
+    if (!frame && repeatWidth>0) frame = requestAnimationFrame(tick);
+  }
+  new ResizeObserver(refresh).observe(carousel);
+  reducedMotion.addEventListener('change',refresh);
+  return {
+    setOpen(visible) {
+      if (open===visible) return;
+      open = visible;
+      if (!open) hovered = focused = false;
+      else resumeAfter = performance.now()+650;
+      refresh();
+    },
+  };
+}
 
 function showGestureGuide(container,icon,mode='orbit') {
   const storageKey = `bunda-controls-guide:${mode}`;

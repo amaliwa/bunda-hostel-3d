@@ -27,6 +27,11 @@ body.viewer-ready #panel,body.viewer-ready #showPanel{display:none!important}
 .viewer-strip{display:flex;gap:5px;overflow-x:auto;overscroll-behavior-inline:contain;margin-bottom:8px;padding:2px;scrollbar-width:thin}
 .viewer-strip button{flex:none;min-height:40px;padding:4px 10px;border-radius:22px;border-color:#49634f35;background:#fff5;white-space:nowrap;font-size:13px}
 .viewer-strip button[aria-pressed=true]{background:#174536;color:#fff}
+.viewer-scope-carousel{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.viewer-scope-viewport{position:relative;flex:1;min-width:0;margin:0}
+.viewer-scope-list{display:flex;gap:5px;flex:none;width:max-content}
+.viewer-scope-carousel .viewer-scope-motion{flex:none;width:36px;min-height:40px;border-radius:12px;border-color:#49634f35;background:#fff8;padding:0}
+.viewer-scope-motion svg{width:16px;height:16px}
 .viewer-floors{background:#283b2712;border-radius:22px}
 .viewer-floors button{flex:1 0 auto}
 .viewer-extension-quick{display:flex;justify-content:center;padding:0 0 10px}
