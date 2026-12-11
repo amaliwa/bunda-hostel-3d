@@ -315,19 +315,30 @@ extendedWingRoof.visible = false;
 // Site context: schematic only, derived from rotated satellite screenshot.
 const context=new T.Group();scene.add(context);const asphalt=mat(0x676b6b),dirt=mat(0x967752);
 box(context,-105,-110,-.28,210,220,.04,earth);
-line(context,[37,-100],[44,105],.04,asphalt,-.015,7);
-for(let z=-95;z<100;z+=8)line(context,[40.5+(z/205)*7,z],[40.5+((z+3)/205)*7,z+3],.01,white,.03,.12);
-function road(points,width){for(let i=1;i<points.length;i++)line(context,points[i-1],points[i],.035,dirt,-.01,width)}
-road([[39,-55],[-12,-55],[-40,-30],[-39,-13],[-51,6],[-56,30],[-39,65],[10,75],[43,70]],4.5);
+const s125Start = [37,-100], s125End = [44,105], s125Width = 7;
+const s125Direction = unit(s125Start,s125End);
+const s125X = z=>s125Start[0]+(z-s125Start[1])*s125Direction[0]/s125Direction[1];
+line(context,s125Start,s125End,.04,asphalt,-.015,s125Width);
+for(let z=-95;z<100;z+=8)line(context,[s125X(z),z],[s125X(z+3),z+3],.01,white,.03,.12);
+const pamandaRoadPoints = [[s125X(-55),-55],[-12,-55],[-40,-30],[-39,-13],[-51,6],[-56,30],[-39,65],[10,75],[s125X(70),70]];
 // Reference alignment from the map screenshots. Keep the road outside the lease.
 const cbDirection = unit(C,B);
 const cbOffset = ([x,z])=>[x-cbDirection[1]*3.7,z+cbDirection[0]*3.7];
 const s125JunctionZ = 53;
-const s125X = z=>37+(z+100)*7/205;
-const cbRoadPoints = [[-52.25,12],cbOffset(C),cbOffset(B),[1,48],[15,51],[28,52],[s125X(s125JunctionZ),s125JunctionZ]];
-const cbRoad = new T.Group();
-cbRoad.userData.inspect = {title:'C–B dirt road',detail:'Outside the C–B fence, connecting the Pamanda access road to S125. Alignment is approximate.'};
-context.add(cbRoad);
+const cbRoadPoints = [[-53,12.5],cbOffset(C),cbOffset(B),[1,48],[15,51],[28,52],[s125X(s125JunctionZ),s125JunctionZ]];
+
+function roundRoadBends(points,radius) {
+  const curve = [points[0]];
+  for (let i=1;i<points.length-1;i++) {
+    const [a,b,c] = points.slice(i-1,i+2).map(point=>new T.Vector2(...point));
+    const trim = Math.min(radius,a.distanceTo(b)*.4,b.distanceTo(c)*.4);
+    const start = b.clone().lerp(a,trim/a.distanceTo(b));
+    const stop = b.clone().lerp(c,trim/b.distanceTo(c));
+    curve.push(...new T.QuadraticBezierCurve(start,b,stop).getPoints(10).map(point=>point.toArray()));
+  }
+  curve.push(points.at(-1));
+  return curve;
+}
 function ribbonEdge(points,offset) {
   return points.map(([x,z],index)=>{
     const before = unit(points[Math.max(0,index-1)],points[Math.max(1,index)]);
@@ -337,8 +348,30 @@ function ribbonEdge(points,offset) {
     return [x+bisector.x*distance,z+bisector.y*distance];
   });
 }
-const cbRoadSurface = poly(cbRoad,[...ribbonEdge(cbRoadPoints,-2.1),...ribbonEdge(cbRoadPoints,2.1).reverse()],.018,dirt);
-cbRoadSurface.receiveShadow = true;
+function clipAtS125(outline) {
+  // Positive distance is outside the asphalt on the hostel side.
+  const clearance = ([x,z])=>(s125X(z)-x)*s125Direction[1]-s125Width/2;
+  const clipped = [];
+  for (let i=0;i<outline.length;i++) {
+    const a = outline[i], b = outline[(i+1)%outline.length];
+    const da = clearance(a), db = clearance(b);
+    if (da>=0) clipped.push(a);
+    if ((da>=0)!==(db>=0)) {
+      const t = da/(da-db);
+      clipped.push([T.MathUtils.lerp(a[0],b[0],t),T.MathUtils.lerp(a[1],b[1],t)]);
+    }
+  }
+  return clipped;
+}
+function dirtRoad(points,width,title,detail) {
+  const outline = [...ribbonEdge(points,-width/2),...ribbonEdge(points,width/2).reverse()];
+  const surface = poly(context,clipAtS125(outline),.018,dirt);
+  surface.receiveShadow = true;
+  surface.userData.inspect = {title,detail};
+  surface.userData.noCastShadow = true;
+}
+dirtRoad(roundRoadBends(pamandaRoadPoints,6),4.5,'Pamanda access road','Dirt road beside the Pamanda graveyard, joining S125.');
+dirtRoad(cbRoadPoints,4.2,'C–B dirt road','Outside the C–B fence, connecting the Pamanda access road to S125. Alignment is approximate.');
 // Two roadside tree landmarks, placed beside the track clear of the fence.
 const roadsideLeaves = mat(0x52683d);
 for (const [x,z,height,spread] of [[-8.5,49,4.8,3],[-3,50.2,3.1,1.75],[19,55.5,4.3,2.65]]) {
@@ -420,7 +453,7 @@ pivot.add(building);
 // The local X axis still points from D toward A, so the veranda faces C–D.
 building.scale.z = -1;
 building.position.set(-planCenter.x,hostelLift,planCenter.z);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:240});sun.shadow.bias=-.0004;sun.target.position.set(-20,0,15);scene.add(sun.target);scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:1,far:240});sun.shadow.bias=-.0004;sun.target.position.set(-20,0,15);scene.add(sun.target);scene.traverse(o=>{if(o.isMesh){o.castShadow=!o.userData.noCastShadow;o.receiveShadow=true}});
 let walking=false,night=false,fastWalk=false,keys={},yaw=0,pitch=0,drag=null,level=0,cameraTween=null;
 const $=id=>document.getElementById(id);
 const DEFAULT_CAM = new T.Vector3(-75,94,66);
