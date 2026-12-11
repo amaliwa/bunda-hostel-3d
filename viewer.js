@@ -284,7 +284,7 @@ const groundStair = new T.Group(), upperStair = new T.Group();
 ground.add(groundStair);
 upper.add(upperStair);
 for(let i=0;i<17;i++)stairTreads.push(box(groundStair,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab));
-const rail=mat(0x555e60);function rod(g,a,b,r=.025){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),rail);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m);}
+const rail=mat(0x555e60);function rod(g,a,b,r=.025,material=rail){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),material);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m);}
 rod(groundStair,[sx, rise+.95,sz],[sx,3.2+.95,sz+run]);for(let i=0;i<=17;i+=2)rod(groundStair,[sx,(i+1)*rise,sz+i*.28],[sx,(i+1)*rise+.95,sz+i*.28]);rod(upperStair,[sx,1,sz],[sx,1,sz+run]);for(let i=0;i<=8;i++)rod(upperStair,[sx,0,sz+i*run/8],[sx,1,sz+i*run/8]);rod(upperStair,[sx,1,sz],[sx+sw,1,sz]);
 const structure = new T.Group(), longerStructure = new T.Group();
 ground.add(structure,longerStructure);
@@ -585,29 +585,35 @@ $('plview').onclick=()=>{study.visible=false;setGhosted(true);if($('plmode').val
 
 const roomGroups=[],fixtureGroups=[];
 const bunkGroups = [];
-const bunkFrame = mat(0x374947), bunkMattress = mat(0xe7ded1);
-const bunkBlanket = mat(0x63928a), bunkPillow = mat(0xf5eee2);
+const bunkFrame = new T.MeshStandardMaterial({color:0x343738,roughness:.54,metalness:.38});
+const bunkMattress = mat(0xbdd3df), bunkTop = mat(0xe8eee9), bunkPillow = mat(0xf5eee2);
 
 function bunkBed(parent,x,z) {
   const bunk = new T.Group();
   bunk.position.set(x,0,z);
-  bunk.userData.inspect = {title:'Bunk bed',detail:'Two berths · 1.90 × 0.88 m mattresses'};
+  bunk.userData.inspect = {title:'Steel bunk bed',detail:'Two berths · tubular steel frame · 1.90 × 0.88 m mattresses'};
   parent.add(bunk);
+  const tube = (start,end,radius=.017)=>rod(bunk,start,end,radius,bunkFrame);
 
-  for (const endX of [0,1.93]) for (const sideZ of [0,.91]) {
-    box(bunk,endX,sideZ,.02,.045,.045,1.82,bunkFrame);
+  for (const endX of [.025,1.95]) for (const sideZ of [.025,.93]) {
+    tube([endX,.02,sideZ],[endX,1.86,sideZ],.023);
   }
   for (const y of [.40,1.36]) {
-    box(bunk,.025,.025,y,1.925,.905,.065,bunkFrame);
-    box(bunk,.038,.037,y+.065,1.90,.88,.115,bunkMattress);
-    box(bunk,.69,.05,y+.18,1.23,.85,.028,bunkBlanket);
-    box(bunk,.12,.16,y+.18,.40,.63,.085,bunkPillow);
-    for (const endX of [0,1.93]) box(bunk,endX,.045,y+.28,.045,.865,.043,bunkFrame);
+    box(bunk,.025,.025,y,1.925,.905,.055,bunkFrame);
+    box(bunk,.038,.037,y+.055,1.90,.88,.115,bunkMattress);
+    box(bunk,.045,.044,y+.17,1.886,.866,.024,bunkTop);
+    box(bunk,.12,.16,y+.194,.40,.63,.075,bunkPillow);
   }
-  box(bunk,.045,0,1.73,1.885,.045,.045,bunkFrame);
-  box(bunk,.045,.91,1.73,1.37,.045,.045,bunkFrame);
-  for (const ladderX of [1.45,1.80]) box(bunk,ladderX,.96,.02,.034,.041,1.76,bunkFrame);
-  for (let rung=1;rung<=6;rung++) box(bunk,1.45,.96,rung*.24,.384,.041,.033,bunkFrame);
+  for (const endX of [.025,1.95]) {
+    for (const y of [.73,1.63,1.77]) tube([endX,y,.025],[endX,y,.93]);
+  }
+  for (const y of [1.63,1.77]) {
+    tube([.025,y,.025],[1.95,y,.025]);
+    tube([.025,y,.93],[1.44,y,.93]);
+  }
+  tube([1.44,1.42,.93],[1.44,1.77,.93]);
+  for (const x of [1.48,1.83]) tube([x,.02,.975],[x,1.53,.975]);
+  for (let rung=1;rung<=6;rung++) tube([1.48,rung*.23,.975],[1.83,rung*.23,.975]);
 }
 
 for (const [parent,first,count] of [[ground,0,3],[upper,0,3],[extensionGround,3,1],[extensionUpper,3,1]]) {
