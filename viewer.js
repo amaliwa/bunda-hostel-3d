@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=opening-measurements';
+import { mountViewerControls } from './controls.js?v=tap-inspect';
 import { createExploreMode } from './explore.js?v=explore-movement';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
@@ -11,6 +11,10 @@ const sitePoint = (along,inward) => [
   D[1]+v[1]*along+v[0]*inward,
 ];
 const parkingBay = {x:11.7,z:.9,length:5,width:2.6,count:3};
+const metres = value=>`${value.toFixed(2)} m`;
+function wallInfo(title,length,height,thickness) {
+  return {title,detail:`${metres(length)} long · ${metres(height)} high · ${Math.round(thickness*1000)} mm thick`};
+}
 const L=6.375,W=3.96;const gateStart=5.5,gateWidth=4;const cd=unit(C,D);const G=d=>[C[0]+cd[0]*d,C[1]+cd[1]*d];
 const perimeterFence = new T.Group();
 scene.add(perimeterFence);
@@ -33,6 +37,18 @@ line(guard,P(L,0),P(L,W),2.7,fence); // new end wall
 function guardFront(a,b,h=2.7,y=0){line(guard,P(a,W),P(b,W),h,fence,y)}
 // Office nearest the gate, storage towards D. Dimensions along skew survey axes.
 guardFront(0,.35);guardFront(1.55,2.65);guardFront(3.55,3.85);guardFront(5.35,L);guardFront(.35,1.55,.6,2.1);guardFront(2.65,3.55,.6,2.1);guardFront(3.85,5.35,.9,0);guardFront(3.85,5.35,.6,2.1);line(guard,P(2.53,0),P(2.53,W),2.7,fence,0,.115);
+const fenceEdges = [
+  ['A–B',A,B],['B–C',B,C],['C–D',C,D],['C–D',C,D],['C–D',C,D],['D–A',D,A],
+  ['C–D',C,D],['D–A',D,A],
+];
+[...perimeterFence.children,...sharedGatehouseWalls.children].forEach((mesh,index)=>{
+  const [edge,a,b] = fenceEdges[index];
+  const {width,height,depth} = mesh.geometry.parameters;
+  const boundary = Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const info = wallInfo(`Fence ${edge}`,boundary,height,depth);
+  if (Math.abs(width-boundary)>.02) info.detail += ` · This section ${metres(width)}`;
+  mesh.userData.inspect = info;
+});
 // Staggered block courses follow each existing fence and gatehouse wall segment.
 const siteBlockGeometry = new T.BoxGeometry(1,1,1);
 const siteBlockMaterial = mat(0x9a9890);
@@ -40,6 +56,7 @@ const siteBlockTransform = new T.Object3D();
 for (const wallMesh of [...perimeterFence.children,...sharedGatehouseWalls.children,...guard.children]) {
   if (wallMesh.material!==fence) continue;
   const {width,height,depth} = wallMesh.geometry.parameters;
+  wallMesh.userData.inspect ??= wallInfo('Gatehouse block wall',width,height,depth);
   const blocks = [];
   for (let row=0;row<Math.ceil(height/.2);row++) {
     const base = row*.2;
@@ -164,9 +181,42 @@ function rebuildCourt() {
 }
 const building=new T.Group();building.position.set(-18,0,12);scene.add(building);const ground=new T.Group(),upper=new T.Group(),roofs=new T.Group();building.add(ground,upper,roofs);upper.position.y=3.2;
 // Plan axes follow PDF page 11: lounge above bedroom wing, service wing on right.
-const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const wallDetails=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if((g===ground||g.parent===ground)&&h===2.7&&base===0){wallDetails.push(box(g,x,z,2.7,w,d,.2,mortar));}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);wallDetails.push(box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6))}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
+const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const wallDetails=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0,info){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();raw.userData.inspect=finish.userData.inspect=info??wallInfo('Block wall',L,h,th);g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if((g===ground||g.parent===ground)&&h===2.7&&base===0){const cap=box(g,x,z,2.7,w,d,.2,mortar);cap.userData.inspect=raw.userData.inspect;wallDetails.push(cap);}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);wallDetails.push(box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6))}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
 const Z=4.77, end=Z+9.69, sx=4.845, sz=Z+3.5, run=17*.28, sw=1, rise=3.2/18;
-function openingWall(g,x,z,len,along,holes=[],th=.23){let cursor=0;for(const [a,b,lo,hi] of holes.sort((a,b)=>a[0]-b[0])){if(a>cursor)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?a-cursor:th,along?th:a-cursor);if(lo>0)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,lo,0);if(hi<2.7){let lh=Math.min(.2,2.7-hi);wallDetails.push(box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lh,slab));if(hi+lh<2.7)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,2.7-hi-lh,hi+lh);}cursor=b;}if(cursor<len)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?len-cursor:th,along?th:len-cursor);}
+const openingTargets = [];
+const openingTargetMaterial = new T.MeshBasicMaterial({visible:false,side:T.DoubleSide});
+function openingWall(g,x,z,len,along,holes=[],th=.23) {
+  const top = 2.7;
+  const info = wallInfo('Block wall',len,top,th);
+  function panel(start,width,height=top,base=0) {
+    wall(g,x+(along?start:0),z+(along?0:start),along?width:th,along?th:width,height,base,info);
+  }
+  let cursor = 0;
+  for (const [a,b,lo,hi] of holes.sort((a,b)=>a[0]-b[0])) {
+    if (a>cursor) panel(cursor,a-cursor);
+    if (lo>0) panel(a,b-a,lo);
+    if (hi<top) {
+      const lintelHeight = Math.min(.2,top-hi);
+      const lintel = box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lintelHeight,slab);
+      lintel.userData.inspect = {...info,detail:`${info.detail} · Lintel ${Math.round(lintelHeight*1000)} mm high`};
+      wallDetails.push(lintel);
+      if (hi+lintelHeight<top) panel(a,b-a,top-hi-lintelHeight,hi+lintelHeight);
+    }
+    const target = new T.Mesh(new T.PlaneGeometry(b-a,hi-lo),openingTargetMaterial);
+    target.position.set(x+(along?(a+b)/2:th/2),(lo+hi)/2,z+(along?th/2:(a+b)/2));
+    target.rotation.y = along?0:Math.PI/2;
+    target.userData.inspect = {
+      title:lo>0?'Window opening':'Door opening',
+      detail:`${metres(b-a)} wide · ${metres(hi-lo)} high${lo>0?` · Sill ${metres(lo)} above floor`:''}`,
+    };
+    target.userData.openingTarget = true;
+    target.userData.noCastShadow = true;
+    g.add(target);
+    openingTargets.push(target);
+    cursor = b;
+  }
+  if (cursor<len) panel(cursor,len-cursor);
+}
 function door(g,x,z,along,w=.9){}
 function windowWall(g,x,z,len,along,holes){openingWall(g,x,z,len,along,holes);}
 const groundService = new T.Group(), upperService = new T.Group();
@@ -281,6 +331,10 @@ for (const side of [1,-1]) {
 // Stair rises toward rear landing; 18 risers, 17 goings. 3.2 m provisional rise reconciles slab level.
 const stairTreads = [];
 const groundStair = new T.Group(), upperStair = new T.Group();
+groundStair.userData.inspect = upperStair.userData.inspect = {
+  title:'Staircase',
+  detail:`${metres(sw)} wide · ${metres(run)} run · ${Math.round(run/.28)} modeled treads`,
+};
 ground.add(groundStair);
 upper.add(upperStair);
 for(let i=0;i<17;i++)stairTreads.push(box(groundStair,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab));
@@ -665,7 +719,12 @@ for (const [parent,first,count] of [[ground,0,3],[upper,0,3],[extensionGround,3,
 }
 
 function roomGroup(parent){let g=new T.Group();parent.add(g);roomGroups.push(g);return g;}
-function roomTag(g,text,x,z,y=.55){let sp=label(text,x,z,y);g.add(sp);labelItems[labelItems.length-1].room=true;}
+function roomTag(g,text,x,z,y=.55){
+  const sprite = label(text,x,z,y);
+  g.add(sprite);
+  labelItems.at(-1).room = true;
+  if (/^(Room \d+|Added bedroom)$/.test(text)) sprite.userData.inspect.detail = '3.50 × 3.00 m clear · 10.50 m²';
+}
 roomTag(extensionGround,'Added bedroom',1.95,end+1.5);
 roomTag(extensionUpper,'Added bedroom',1.95,end+1.5);
 const roomGround17=roomGroup(ground),roomUpper17=roomGroup(upper);
@@ -763,6 +822,13 @@ latrine.add(latrineRoof);
 const latrineSheet = box(latrineRoof,-.92,-1.02,2.34,1.84,2.04,.07,roofmat);
 latrineSheet.rotation.x = -.06;
 latrine.add(label('Pit Latrine',0,0,2.65));
+for (const mesh of latrineWalls.children) {
+  const {width,depth,height} = mesh.geometry.parameters;
+  mesh.userData.inspect = wallInfo('Latrine block wall',Math.max(width,depth),height,Math.min(width,depth));
+}
+latrineSheet.userData.inspect = {title:'Pit latrine roof',detail:'1.84 × 2.04 m roof sheet'};
+guardRoof.userData.inspect = {title:'Gatehouse roof',detail:'Sloping roof over the 6.38 × 3.96 m gatehouse'};
+tank.userData.inspect = {title:'Water tank',detail:'Modeled tank · 2.00 m diameter · 1.65 m high'};
 const siteLabels=labelItems.filter(a=>a.sp.material.map&&a.sp.position.y===3.2).map(a=>a.sp);
 function sitePhase(){let n=Number($('sitephase').value);building.visible=n>=3;guard.visible=n>=2;siteLabels.forEach(o=>o.visible=n>=2);futureWater.visible=n===4;}
 $('sitephase').onchange=sitePhase;sitePhase();
@@ -928,13 +994,104 @@ outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate
 let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: yellow lights · blue switches · white sockets';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
-const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:12.5px;line-height:1.4}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectCard button{background:transparent;border:0;color:#cbd5d0;padding:0 4px;font-size:16px}`;document.head.append(extraStyle);
+const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
 const sprint=document.createElement('button');sprint.id='sprint';sprint.type='button';sprint.textContent='Fast';sprint.style.fontSize='13px';sprint.setAttribute('aria-pressed','false');sprint.onclick=()=>{fastWalk=!fastWalk;pressed('sprint',fastWalk);sprint.textContent=fastWalk?'Walk':'Fast'};$('move').append(sprint);
 const inspectCard=document.createElement('aside');inspectCard.id='inspectCard';inspectCard.hidden=true;inspectCard.innerHTML='<header><b id="inspectTitle">Element</b><button id="closeInspect" type="button" aria-label="Close details">✕</button></header><div id="inspectBody"></div>';document.body.append(inspectCard);$('closeInspect').onclick=()=>inspectCard.hidden=true;
 pressed('inspect',false);pressed('plview',false);
-const raycaster=new T.Raycaster(),pointer=new T.Vector2();let tapStart=null;
-renderer.domElement.addEventListener('pointerdown',e=>{tapStart={x:e.clientX,y:e.clientY}});
-renderer.domElement.addEventListener('pointerup',e=>{if(exploreMode.active||walking||!tapStart||Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>7){tapStart=null;return}tapStart=null;let rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);let hits=raycaster.intersectObjects(scene.children,true),info=null;for(const hit of hits){let o=hit.object;if(o.material?.opacity===0)continue;let visible=true;for(let parent=o;parent;parent=parent.parent)if(!parent.visible){visible=false;break}if(!visible)continue;while(o&&!o.userData.inspect)o=o.parent;if(o&&o.userData.inspect){info=o.userData.inspect;break}}if(!info){inspectCard.hidden=true;return}$('inspectTitle').textContent=info.title;$('inspectBody').textContent=typeof info.detail==='function'?info.detail():info.detail;inspectCard.hidden=false});
+inspectCard.setAttribute('aria-label','Element details');
+$('inspectBody').setAttribute('aria-live','polite');
+const inspectionRay = new T.Raycaster(), inspectionPointer = new T.Vector2();
+const viewport = renderer.domElement;
+const activePointers = new Set();
+let tapStart = null;
+const tapTolerance = 7;
+
+const constructionParts = new Map([
+  [roofs,'Roof member'],[guardRoof,'Gatehouse roof'],[latrineRoof,'Latrine roof'],
+  [structure,'Ring beam'],[longerStructure,'Ring beam'],
+  [ground,'Ground-floor construction'],[upper,'First-floor construction'],
+  [latrineWalls,'Latrine wall'],
+  ...frameGroups.map(group=>[group,'Timber roof frame']),
+  ...sheetGroups.map(group=>[group,'Roof sheet']),
+  ...fixtureGroups.map(group=>[group,'Furnishing or fixture']),
+  ...electrical20.map(group=>[group,'Electrical component']),
+  ...serviceElectrical.map(group=>[group,'Electrical component']),
+]);
+function partSize(mesh) {
+  const size = mesh.geometry?.parameters;
+  if (mesh.geometry?.type==='BoxGeometry') {
+    const localScale = mesh.scale;
+    return `${[size.width*localScale.x,size.depth*localScale.z,size.height*localScale.y].map(n=>Math.abs(n).toFixed(2)).join(' × ')} m`;
+  }
+  if (mesh.geometry?.type==='CylinderGeometry') {
+    return `${Math.round(Math.max(size.radiusTop,size.radiusBottom)*2000)} mm diameter · ${metres(size.height*mesh.scale.y)} length`;
+  }
+  return 'Modeled construction detail';
+}
+function inspectVisibleHit(hit) {
+  let category;
+  for (let node=hit.object;node;node=node.parent) {
+    const info = node.userData.inspect;
+    if (info) return info;
+    category ??= constructionParts.get(node);
+  }
+  if (!category) return null;
+  const title = hit.object.material===slab && category.endsWith('construction')?'Concrete slab':category;
+  return {title,detail:partSize(hit.object)};
+}
+function inspectAt(x,y) {
+  const rect = viewport.getBoundingClientRect();
+  inspectionPointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
+  inspectionRay.setFromCamera(inspectionPointer,camera);
+  const candidates = [];
+  scene.traverseVisible(object=>{
+    if (object.isSprite && object.userData.inspect && object.material.opacity>.05) {
+      candidates.push(object);
+    } else if (object.isMesh && (object.userData.openingTarget || (object.material.visible && object.material.opacity>0))) {
+      // The wall cores give the same dimensions as their decorative block instances.
+      if (object.isInstancedMesh && object.parent.userData.inspect) return;
+      candidates.push(object);
+    }
+  });
+  const hit = inspectionRay.intersectObjects(candidates,false)[0];
+  const info = hit && inspectVisibleHit(hit);
+  inspectCard.hidden = !info;
+  if (!info) return;
+  $('inspectTitle').textContent = info.title;
+  $('inspectBody').textContent = typeof info.detail==='function'?info.detail():info.detail;
+}
+function cancelInspectionGesture() {
+  tapStart = null;
+  inspectCard.hidden = true;
+}
+function movedFromTap(event) {
+  return Math.hypot(event.clientX-tapStart.x,event.clientY-tapStart.y)>tapTolerance;
+}
+viewport.addEventListener('pointerdown',event=>{
+  activePointers.add(event.pointerId);
+  if (activePointers.size!==1 || event.button!==0 || exploreMode.active || walking || extensionMotion) {
+    cancelInspectionGesture();
+    return;
+  }
+  tapStart = {id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+viewport.addEventListener('pointermove',event=>{
+  if (tapStart?.id===event.pointerId && movedFromTap(event)) cancelInspectionGesture();
+});
+viewport.addEventListener('pointerup',event=>{
+  activePointers.delete(event.pointerId);
+  if (tapStart?.id!==event.pointerId) return;
+  const isTap = !activePointers.size && !movedFromTap(event) && !extensionMotion;
+  tapStart = null;
+  if (isTap) inspectAt(event.clientX,event.clientY);
+});
+for (const event of ['pointercancel','lostpointercapture']) {
+  viewport.addEventListener(event,pointerEvent=>{
+    if (!activePointers.delete(pointerEvent.pointerId)) return;
+    cancelInspectionGesture();
+  });
+}
+viewport.addEventListener('wheel',cancelInspectionGesture,{passive:true});
 const wallMeshes = [...wallDetails];
 for (const group of blockGroups) group.traverse(mesh=>{if(mesh.isMesh)wallMeshes.push(mesh);});
 const roofMeshes = [];
@@ -1075,6 +1232,7 @@ function renderExtensionFrame() {
   }
 }
 function setViewerView({scope,floor,layers,focus,extension,instant}) {
+  inspectCard.hidden = true;
   selectExtension(extension,instant);
   const site = scope==='site';
   const hostel = site || scope==='hostel';
@@ -1089,7 +1247,6 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   if (site || (hostel && !foundation) || gatehouse || fenceScope || latrineScope) enabled.push('walls');
   if ((hostel && allFloors) || gatehouse || latrineScope) enabled.push('roof');
   if (hostel && !foundation) enabled.push('appliances','electrical');
-  if ((hostel && !foundation) || fenceScope) enabled.push('measurements');
   if (hostel && allFloors) enabled.push('plumbing');
   const pipesOn = enabled.includes('plumbing') && layers.plumbing;
   const wiringOn = enabled.includes('electrical') && layers.electrical;
@@ -1117,15 +1274,8 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   sandLabel.visible = site;
   siteLabels.forEach(sprite=>{sprite.visible=site;});
   wallMeshes.forEach(mesh=>{mesh.visible=layers.walls;});
-  const measure = enabled.includes('measurements') && layers.measurements;
-  siteDimensions.visible = Boolean(measure && (site || fenceScope || groundWithFence));
-  buildingDimensions.visible = Boolean(measure && (allFloors || groundWithFence));
-  roomMeasurements[0].visible = Boolean(measure && groundWithFence);
-  roomMeasurements[1].visible = Boolean(measure && scope==='hostel' && floor==='first');
-  for (const name of bedroomNames) {
-    const onFirst = name.parent===roomUpper17 || name.parent===extensionUpper;
-    name.visible = !roomMeasurements[Number(onFirst)].visible;
-  }
+  openingTargets.forEach(mesh=>{mesh.visible=layers.walls;});
+  showDimensions(false);
   roofs.visible = hostel && allFloors && layers.roof;
   guardRoof.visible = gatehouse && layers.roof;
   latrine.visible = site || latrineScope;
@@ -1144,7 +1294,6 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
     xrayActive = xray;
   }
   if (focus) {
-    inspectCard.hidden = true;
     if (site) {
       const {target,position} = frameSite([...pts,...cbRoadPoints,[-85,39],[-79,-9],[46,64]]);
       glideTo(position,target);
