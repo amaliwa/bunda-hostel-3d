@@ -5,18 +5,19 @@ body.viewer-ready #panel,body.viewer-ready #showPanel{display:none!important}
 .viewer-glass{position:fixed;left:50%;transform:translateX(-50%);z-index:15;box-sizing:border-box;border:1px solid #fff9;background:#f7f4ebed;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 26px #1c31262b;color:#23362e}
 .viewer-header{top:max(12px,env(safe-area-inset-top));width:min(540px,calc(100% - 24px));padding:7px 10px 7px 13px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;background:#f1f5f6ed}
 .viewer-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
-.viewer-dock{bottom:max(10px,env(safe-area-inset-bottom));width:min(480px,calc(100% - 24px));padding:0 12px;border-radius:24px;max-height:48dvh;overflow:auto}
+.viewer-dock{bottom:max(10px,env(safe-area-inset-bottom));width:min(480px,calc(100% - 24px));padding:12px 12px 0;border-radius:24px}
 .viewer-glass button{margin:0;border:1px solid transparent;background:transparent;color:inherit;font:inherit;min-height:44px;cursor:pointer;transition:transform .25s cubic-bezier(.2,1.6,.4,1),background .18s;touch-action:manipulation}
 .viewer-glass button:active{transform:scale(.96)}
 .viewer-glass button:focus-visible,.viewer-glass input:focus-visible{outline:2px solid #21725b;outline-offset:2px}
 .viewer-glass svg{width:20px;height:20px;flex:none;vertical-align:middle}
 .viewer-header button{border-color:#24383026;border-radius:12px;width:44px;padding:0}
-.viewer-grip{display:grid;place-items:center;width:100%;min-height:32px!important;touch-action:none!important}
-.viewer-grip::after{content:'';width:38px;height:4px;border-radius:4px;background:#a4a79b}
+.viewer-dock .viewer-grip{position:absolute;bottom:calc(100% - 7px);left:50%;translate:-50% 0;display:flex;align-items:center;justify-content:center;gap:9px;min-width:152px;padding:0 15px 3px;border:1px solid #a9c5b2;border-radius:16px 16px 7px 7px;background:#174536;color:#fff;font-weight:650;white-space:nowrap;box-shadow:0 4px 13px #153c3854;touch-action:none;transition:transform .24s cubic-bezier(.2,1.35,.4,1),background .18s,box-shadow .18s}
+.viewer-dock .viewer-grip:hover{background:#215c47;box-shadow:0 4px 16px #153c3870}
+.viewer-grip svg{width:17px;height:17px;transform:rotate(180deg);transition:transform .24s cubic-bezier(.2,1.35,.4,1)}
+.viewer-grip[aria-expanded=false] svg{transform:rotate(0)}
 .viewer-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0 0 10px}
 .viewer-overview button{border-radius:12px;border-color:#49634f35;background:#fff8;font-weight:600;padding:4px;line-height:1.15}
 .viewer-overview button[aria-pressed=true]{background:#174536;color:#fff}
-.viewer-dock[data-collapsed=true] .viewer-grip::after{content:'More controls';width:auto;height:auto;background:none;font-size:13px;font-weight:600}
 .viewer-tabs,.viewer-seasons{display:grid;gap:4px;grid-auto-flow:column;grid-auto-columns:1fr}
 .viewer-tabs{padding:4px;border-radius:28px;background:#283b2712;margin-bottom:10px}
 .viewer-tabs button,.viewer-seasons button{border-radius:24px;padding:4px;white-space:nowrap}
@@ -38,11 +39,11 @@ body.viewer-ready #panel,body.viewer-ready #showPanel{display:none!important}
 .viewer-dock p{margin:6px 0 0;text-align:center;font-size:12px;color:#415548}
 .viewer-dock[hidden],.viewer-dock [hidden]{display:none!important}
 .viewer-dock-content{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s cubic-bezier(.22,.72,.27,1)}
-.viewer-dock-inner{min-height:0;overflow:hidden}
+.viewer-dock-inner{min-height:0;max-height:max(110px,calc(48dvh - 66px));overflow:auto;overscroll-behavior:contain}
 .viewer-dock-inner::after{content:'';display:block;height:12px}
 .viewer-dock-inner>div{transition:opacity .17s ease,transform .24s cubic-bezier(.22,.72,.27,1)}
 .viewer-dock[data-collapsed=true] .viewer-dock-content{grid-template-rows:0fr}
 .viewer-dock[data-collapsed=true] .viewer-dock-inner>div{opacity:0;transform:translateY(6px)}
 body.viewer-ready #inspectCard{top:calc(max(12px,env(safe-area-inset-top)) + 68px);bottom:auto}
 @media(max-width:370px){.viewer-tabs button svg{display:none}.viewer-dock{padding-inline:8px}}
-@media(prefers-reduced-motion:reduce){.viewer-glass button,.viewer-dock-content,.viewer-dock-inner>div{transition:none}}
+@media(prefers-reduced-motion:reduce){.viewer-glass button,.viewer-dock .viewer-grip,.viewer-grip svg,.viewer-dock-content,.viewer-dock-inner>div{transition:none}}

@@ -2,6 +2,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const $ = id => document.getElementById(id);
   const iconPaths = {
     building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
+    chevron:'m6 15 6-6 6 6',
     reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
     walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
     roof:'m2 13 10-9 10 9M17 8V5h3v6',
@@ -27,7 +28,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const floors = [['all','All Floors'],['foundation','Foundation'],['ground','Ground'],['first','First']];
   const pills = (items,key) => items.map(([value,label])=>`<button type="button" data-${key}="${value}" aria-pressed="false">${label}</button>`).join('');
   dockUI.innerHTML = `
-    <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
+    <button type="button" class="viewer-grip" aria-expanded="true" aria-controls="viewer-content"><span>Hide controls</span>${icon('chevron')}</button>
     <div class="viewer-overview" role="group" aria-label="Main views">${pills(overviewViews,'view')}</div>
     <div id="viewer-content" class="viewer-dock-content">
       <div class="viewer-dock-inner">
@@ -113,11 +114,12 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     dockUI.querySelectorAll('[data-pane]').forEach(panel=>{panel.hidden=panel.dataset.pane!==tab;});
   }
   const grip = dockUI.querySelector('.viewer-grip');
+  const gripLabel = grip.querySelector('span');
   function collapseDock(collapsed) {
     dockUI.dataset.collapsed = String(collapsed);
     $('viewer-content').inert = collapsed;
     grip.setAttribute('aria-expanded',String(!collapsed));
-    grip.setAttribute('aria-label',collapsed?'More controls':'Collapse controls');
+    gripLabel.textContent = collapsed?'More controls':'Hide controls';
   }
   let pressY = null;
   let swiped = false;
