@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=explore';
+import { mountViewerControls } from './controls.js?v=view-icons';
 import { createExploreMode } from './explore.js?v=explore-movement';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);

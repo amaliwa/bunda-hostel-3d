@@ -5,6 +5,11 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     drag:'M3 6h18M6 3 3 6l3 3m12-6 3 3-3 3M9 16v-4a1.5 1.5 0 0 1 3 0v2h4a2 2 0 0 1 2 2v2a4 4 0 0 1-4 4h-2a4 4 0 0 1-3-1.5l-2-2.6A1.4 1.4 0 0 1 9 16Z',
     pinch:'M8 8 3 3m0 4V3h4m9 13 5 5m-4 0h4v-4M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm8 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
     scroll:'M8 7a4 4 0 0 1 8 0v10a4 4 0 0 1-8 0zM12 7v4',
+    ground:'M4 4h16v15H4zM4 11h16M2 22h20M8 15h8',
+    first:'M4 4h16v15H4zM4 11h16M2 22h20M8 7.5h8',
+    site:'m3 6 11-3 7 5-4 12-13-2zM9 14v-4l3-2 3 2v4z',
+    settings:'M3 6h18M3 12h18M3 18h18M8 3v6m8 0v6m-7 0v6',
+    extension:'M12 4H4v16h16v-8M17 3v8m-4-4h8',
     chevron:'m6 15 6-6 6 6',
     reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
     walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
@@ -26,15 +31,16 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const solarMonths = [['Dec',-23.44],['Mar',0],['Jun',23.44],['Sep',0]];
   const scopes = [['site','Whole Site'],['hostel','Hostel'],['gatehouse','Gatehouse'],['latrine','Pit Latrine'],['tank','Water Tank'],['fence','Fence']];
   const overviewViews = [
-    ['ground','Ground floor'],['first','First floor'],['full','Full building'],['site','Whole site'],
+    ['ground','Ground floor','ground'],['first','First floor','first'],
+    ['full','Full building','building'],['site','Whole site','site'],
   ];
   const floors = [['all','All Floors'],['foundation','Foundation'],['ground','Ground'],['first','First']];
-  const pills = (items,key) => items.map(([value,label])=>`<button type="button" data-${key}="${value}" aria-pressed="false">${label}</button>`).join('');
+  const pills = (items,key) => items.map(([value,label,glyph])=>`<button type="button" data-${key}="${value}" aria-pressed="false">${glyph?icon(glyph):''}<span>${label}</span></button>`).join('');
   dockUI.innerHTML = `
-    <button type="button" class="viewer-grip" aria-expanded="true" aria-controls="viewer-content"><span>Hide controls</span>${icon('chevron')}</button>
+    <button type="button" class="viewer-grip" aria-expanded="true" aria-controls="viewer-content">${icon('settings')}<span>Hide controls</span>${icon('chevron')}</button>
     <div class="viewer-overview" role="group" aria-label="Main views">${pills(overviewViews,'view')}</div>
     <div class="viewer-extension-quick" id="viewer-extension-row">
-      <button type="button" id="viewer-extension" aria-pressed="false">Extension option</button>
+      <button type="button" id="viewer-extension" aria-pressed="false">${icon('extension')} <span>Extension option</span></button>
     </div>
     <div id="viewer-content" class="viewer-dock-content">
       <div class="viewer-dock-inner">
