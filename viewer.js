@@ -415,12 +415,13 @@ line(borehole,[0,0],[-.39,0],.065,metal,.84,.065);
 borehole.add(label('Chitsime borehole',0,0,1.45));
 
 const clotheslines = alignedServiceGroup();
-clotheslines.userData.inspect = {title:'Laundry clotheslines',detail:'Two posts with three parallel drying wires'};
-const dryingAlong = waterAlong-.35;
-const [dryingX,dryingZ] = sitePoint(dryingAlong,dryingInward);
-const postEnds = [dryingInward-1.55,dryingInward+1.55];
-clotheslines.add(label('Clotheslines',dryingAlong,dryingInward,2.35));
-for (const z of postEnds) {
+clotheslines.userData.inspect = {title:'Laundry clotheslines',detail:'Three parallel drying wires spanning about 6.5 m across three posts'};
+const dryingAlong = waterAlong;
+const postEnds = [4.8,dryingInward+1.55];
+const dryingMidpoint = (postEnds[0]+postEnds[1])/2;
+const [dryingX,dryingZ] = sitePoint(dryingAlong,dryingMidpoint);
+clotheslines.add(label('Clotheslines',dryingAlong,dryingMidpoint,2.35));
+for (const z of [postEnds[0],dryingMidpoint,postEnds[1]]) {
   box(clotheslines,dryingAlong-.055,z-.055,0,.11,.11,2,metal);
   line(clotheslines,[dryingAlong-.44,z],[dryingAlong+.44,z],.055,metal,1.93,.055);
 }
