@@ -26,9 +26,9 @@ function clipBand(poly,axis,k,keep){let out=[];for(let i=0;i<poly.length;i++){le
 function rebuildCourt(){for(const child of court.children)child.geometry.dispose();court.clear();building.updateMatrixWorld(true);let local=pts.map(p=>{let q=building.worldToLocal(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let band=clipBand(clipBand(clipBand(clipBand(local,0,-7,1),0,-2.537,-1),1,0,1),1,14.46,-1);if(band.length>=3){let world=band.map(p=>{let q=building.localToWorld(new T.Vector3(p[0],0,p[1]));return [q.x,q.z]});let mesh=poly(court,world,.035,courtMat);let uv=mesh.geometry.attributes.uv,pos=mesh.geometry.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,pos.getX(i)/1.6,pos.getY(i)/1.6);uv.needsUpdate=true;mesh.receiveShadow=true;}let target=building.localToWorld(new T.Vector3(-5,0,loungeDoorCenter));let drive=[entry,[-33,7],[target.x,target.z]];for(let i=0;i<drive.length-1;i++)line(court,drive[i],drive[i+1],.025,courtMat,.005,4);}
 const building=new T.Group();building.position.set(-18,0,12);scene.add(building);const ground=new T.Group(),upper=new T.Group(),roofs=new T.Group();building.add(ground,upper,roofs);upper.position.y=3.2;
 // Plan axes follow PDF page 11: lounge above bedroom wing, service wing on right.
-const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if(g===ground&&h===2.7&&base===0){box(g,x,z,2.7,w,d,.2,mortar);}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6)}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
+const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const wallDetails=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if(g===ground&&h===2.7&&base===0){wallDetails.push(box(g,x,z,2.7,w,d,.2,mortar));}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);wallDetails.push(box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6))}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
 const Z=4.77, end=Z+9.69, sx=4.845, sz=Z+3.5, run=17*.28, sw=1, rise=3.2/18;
-function openingWall(g,x,z,len,along,holes=[],th=.23){let cursor=0;for(const [a,b,lo,hi] of holes.sort((a,b)=>a[0]-b[0])){if(a>cursor)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?a-cursor:th,along?th:a-cursor);if(lo>0)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,lo,0);if(hi<2.7){let lh=Math.min(.2,2.7-hi);box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lh,slab);if(hi+lh<2.7)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,2.7-hi-lh,hi+lh);}cursor=b;}if(cursor<len)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?len-cursor:th,along?th:len-cursor);}
+function openingWall(g,x,z,len,along,holes=[],th=.23){let cursor=0;for(const [a,b,lo,hi] of holes.sort((a,b)=>a[0]-b[0])){if(a>cursor)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?a-cursor:th,along?th:a-cursor);if(lo>0)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,lo,0);if(hi<2.7){let lh=Math.min(.2,2.7-hi);wallDetails.push(box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lh,slab));if(hi+lh<2.7)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,2.7-hi-lh,hi+lh);}cursor=b;}if(cursor<len)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?len-cursor:th,along?th:len-cursor);}
 function door(g,x,z,along,w=.9){}
 function windowWall(g,x,z,len,along,holes){openingWall(g,x,z,len,along,holes);}
 function plan(g,isUpper){let service=Z+(isUpper?4.885:1.885);let floor=(x,z,w,d)=>box(g,x,z,isUpper?-.15:-.08,w,d,isUpper?.15:.1,slab);if(isUpper){floor(0,Z,sx,9.69);floor(sx,Z,6.075-sx,sz-Z);floor(sx+sw,sz,6.075-sx-sw,run);floor(sx,sz+run,6.075-sx,end-sz-run);}else floor(0,Z,6.075,9.69);floor(6.075,service,3.848,end-service);
@@ -357,5 +357,179 @@ const inspectCard=document.createElement('aside');inspectCard.id='inspectCard';i
 pressed('inspect',false);pressed('plview',false);
 const raycaster=new T.Raycaster(),pointer=new T.Vector2();let tapStart=null;
 renderer.domElement.addEventListener('pointerdown',e=>{tapStart={x:e.clientX,y:e.clientY}});
-renderer.domElement.addEventListener('pointerup',e=>{if(walking||!tapStart||Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>7){tapStart=null;return}tapStart=null;let rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);let hits=raycaster.intersectObjects(scene.children,true),info=null;for(const hit of hits){let o=hit.object;while(o&&!o.userData.inspect)o=o.parent;if(o&&o.userData.inspect){info=o.userData.inspect;break}}if(!info){inspectCard.hidden=true;return}$('inspectTitle').textContent=info.title;$('inspectBody').textContent=typeof info.detail==='function'?info.detail():info.detail;inspectCard.hidden=false});
+renderer.domElement.addEventListener('pointerup',e=>{if(walking||!tapStart||Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>7){tapStart=null;return}tapStart=null;let rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);let hits=raycaster.intersectObjects(scene.children,true),info=null;for(const hit of hits){let o=hit.object;if(o.material?.opacity===0)continue;let visible=true;for(let parent=o;parent;parent=parent.parent)if(!parent.visible){visible=false;break}if(!visible)continue;while(o&&!o.userData.inspect)o=o.parent;if(o&&o.userData.inspect){info=o.userData.inspect;break}}if(!info){inspectCard.hidden=true;return}$('inspectTitle').textContent=info.title;$('inspectBody').textContent=typeof info.detail==='function'?info.detail():info.detail;inspectCard.hidden=false});
+// Minimal viewer controls. The scene's existing solar and camera helpers are reused.
+const controlStyles = document.createElement('link');
+controlStyles.rel = 'stylesheet';
+controlStyles.href = './controls.css';
+document.head.append(controlStyles);
+const iconPaths = {
+  building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
+  reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
+  walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
+  roof:'m2 13 10-9 10 9M17 8V5h3v6',
+  appliances:'M5 3h14v18H5zM5 10h14m-4-4v2m0 5v3',
+  plumbing:'M6 3v5h7v7h6v6m-4-3h8M3 3h6',
+  electrical:'m13 2-9 12h7l-1 8 10-12h-7z',
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconPaths[name]}"/></svg>`;
+const header = document.createElement('header');
+header.className = 'viewer-glass viewer-header';
+header.innerHTML = `<span class="viewer-brand">${icon('building')} Bunda Hostel</span><button type="button" id="dock-reset" aria-label="Reset view" title="Reset view">${icon('reset')}</button>`;
+const dockUI = document.createElement('section');
+dockUI.className = 'viewer-glass viewer-dock';
+dockUI.setAttribute('aria-label','Viewer controls');
+const tabNames = [['building','building','Building'],['systems','electrical','Systems'],['sunlight','sun','Sunlight']];
+const card = (name,title) => `<button type="button" data-layer="${name}" aria-pressed="false">${icon(name)}<span>${title}</span></button>`;
+const solarMonths = [['Dec',-23.44],['Mar',0],['Jun',23.44],['Sep',0]];
+dockUI.innerHTML = `
+  <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
+  <div id="viewer-content" class="viewer-dock-content">
+    <div class="viewer-tabs" role="group" aria-label="Control category">
+      ${tabNames.map(([id,glyph,title])=>`<button type="button" data-tab="${id}" aria-controls="viewer-${id}" aria-pressed="false">${icon(glyph)} ${title}</button>`).join('')}
+    </div>
+    <div id="viewer-building" data-pane="building" class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
+    <div id="viewer-systems" data-pane="systems" hidden>
+      <div class="viewer-cards">${card('plumbing','Plumbing')}${card('electrical','Electrical')}</div>
+      <p id="viewer-xray" hidden>X-ray active · Concept routes</p>
+    </div>
+    <div id="viewer-sunlight" data-pane="sunlight" hidden>
+      <div class="viewer-seasons" role="group" aria-label="Solar period">${solarMonths.map(([month])=>`<button type="button" data-month="${month}" aria-pressed="false">${month}</button>`).join('')}</div>
+      <div class="viewer-readout"><label for="viewer-time">Time of day</label><output id="viewer-clock" for="viewer-time"></output></div>
+      <input id="viewer-time" type="range" min="6" max="18" step=".25" value="12">
+      <p id="viewer-solar"></p>
+    </div>
+  </div>`;
+document.body.append(header,dockUI);
+
+const wallMeshes = [...wallDetails];
+for (const group of blockGroups) group.traverse(mesh=>{if(mesh.isMesh)wallMeshes.push(mesh);});
+const roofMeshes = [];
+roofs.traverse(mesh=>{if(mesh.isMesh)roofMeshes.push(mesh);});
+const originalMaterials = new Map();
+const xrayMaterials = new Map();
+for (const mesh of [...wallMeshes,...roofMeshes]) {
+  originalMaterials.set(mesh,mesh.material);
+  if (!xrayMaterials.has(mesh.material)) {
+    const faded = mesh.material.clone();
+    Object.assign(faded,{transparent:true,opacity:.25,depthWrite:false});
+    xrayMaterials.set(mesh.material,faded);
+  }
+}
+
+// Diagrammatic electrical runs connect the existing points on each floor.
+const wiringMaterial = mat(0xe8ae48);
+function wire(group, points) {
+  for (let i=1;i<points.length;i++) {
+    const start = points[i-1], end = points[i], delta = end.clone().sub(start);
+    if (delta.lengthSq()<1e-6) continue;
+    const mesh = new T.Mesh(new T.CylinderGeometry(.018,.018,delta.length(),6),wiringMaterial);
+    mesh.position.copy(start).lerp(end,.5);
+    mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
+    group.add(mesh);
+  }
+}
+for (const group of electrical20.slice(0,2)) {
+  const points = group.children.filter(mesh=>mesh.userData.inspect);
+  const lights = points.filter(mesh=>mesh.material===em20);
+  for (const point of points.filter(mesh=>mesh.material!==em20)) {
+    const start = point.position;
+    const nearest = lights.reduce((a,b)=>a.position.distanceToSquared(start)<b.position.distanceToSquared(start)?a:b).position;
+    wire(group,[start,new T.Vector3(start.x,2.62,start.z),new T.Vector3(nearest.x,2.62,start.z),nearest]);
+  }
+}
+
+const defaults = {walls:true,roof:true,appliances:true,plumbing:false,electrical:false};
+const layers = {...defaults};
+let month = 'Dec';
+let xrayActive = false;
+function syncLayers() {
+  const xray = layers.plumbing || layers.electrical;
+  wallMeshes.forEach(mesh=>{mesh.visible=layers.walls;});
+  roofs.visible = guardRoof.visible = layers.roof;
+  fixtureGroups.forEach(group=>{group.visible=layers.appliances;});
+  $('plmode').value = layers.plumbing?'all':'off';
+  $('plmode').onchange();
+  electrical20.forEach(group=>{group.visible=layers.electrical;});
+  if (xray!==xrayActive) {
+    for (const [mesh,original] of originalMaterials) {
+      mesh.material = xray?xrayMaterials.get(original):original;
+    }
+    xrayActive = xray;
+  }
+  $('viewer-xray').hidden = !xray;
+  dockUI.querySelectorAll('[data-layer]').forEach(button=>{
+    button.setAttribute('aria-pressed',String(layers[button.dataset.layer]));
+  });
+}
+const timeScrubber = $('viewer-time');
+function syncSunlight() {
+  $('season').value = solarMonths.find(([name])=>name===month)[1];
+  $('time').value = timeScrubber.value;
+  const minutes = Math.round(Number(timeScrubber.value)*60);
+  const time = `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
+  $('viewer-clock').textContent = time;
+  timeScrubber.setAttribute('aria-valuetext',time);
+  solar();
+  $('viewer-solar').textContent = $('solar').textContent.split(' · ').slice(1).join(' · ');
+  dockUI.querySelectorAll('[data-month]').forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.dataset.month===month));
+  });
+}
+function selectTab(tab) {
+  dockUI.querySelectorAll('[data-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tab===tab)));
+  dockUI.querySelectorAll('[data-pane]').forEach(panel=>{panel.hidden=panel.dataset.pane!==tab;});
+}
+const grip = dockUI.querySelector('.viewer-grip');
+function collapseDock(collapsed) {
+  dockUI.dataset.collapsed = String(collapsed);
+  grip.setAttribute('aria-expanded',String(!collapsed));
+  grip.setAttribute('aria-label',collapsed?'Expand controls':'Collapse controls');
+}
+let pressY = null;
+let swiped = false;
+grip.addEventListener('pointerdown',event=>{
+  pressY = event.clientY;
+  swiped = false;
+  grip.setPointerCapture(event.pointerId);
+});
+grip.addEventListener('pointerup',event=>{
+  if (pressY!==null && Math.abs(event.clientY-pressY)>25) {
+    swiped = true;
+    collapseDock(event.clientY>pressY);
+  }
+  pressY = null;
+});
+grip.addEventListener('pointercancel',()=>{pressY=null;swiped=false;});
+grip.onclick = event => {
+  if (!swiped || event.detail===0) collapseDock(dockUI.dataset.collapsed!=='true');
+  swiped = false;
+};
+dockUI.addEventListener('click',event=>{
+  const button = event.target.closest('button');
+  if (!button) return;
+  const {tab,layer,month:solarMonth} = button.dataset;
+  if (tab) selectTab(tab);
+  if (layer) {layers[layer]=!layers[layer];syncLayers();}
+  if (solarMonth) {month=solarMonth;syncSunlight();}
+});
+timeScrubber.addEventListener('input',syncSunlight);
+$('dock-reset').onclick = () => {
+  $('reset').click();
+  inspectCard.hidden = true;
+  Object.assign(layers,defaults);
+  month = 'Dec';
+  timeScrubber.value = 12;
+  syncLayers();
+  syncSunlight();
+  selectTab('building');
+  collapseDock(false);
+};
+$('stage').value = 'finish';
+stage();
+syncLayers();
+syncSunlight();
+selectTab('building');
+document.body.classList.add('viewer-ready');
 </script></body></html>
