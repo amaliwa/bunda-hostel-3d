@@ -1,5 +1,5 @@
 import { mountViewerControls } from './controls.js?v=pinch-guide';
-import { createExploreMode } from './explore.js?v=explore-movement';
+import { createExploreMode } from './explore.js?v=wall-hint';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,600);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=mat(0xe9e5db),slab=mat(0xc4c2ba),roofmat=mat(0x823d36),grass=mat(0x9ca875),earth=mat(0xb59a76),pave=mat(0xc4a477),fence=mat(0xa39b8e),bed=mat(0xb7c9c5),wood=mat(0x8c6b4d),glass=mat(0x58777e);function box(g,x,z,y,w,d,h,m=white){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x+w/2,y+h/2,z+d/2);g.add(o);return o}function line(g,a,b,h,m,y=0,t=.23){let dx=b[0]-a[0],dz=b[1]-a[1],o=box(g,0,0,y,Math.hypot(dx,dz),t,h,m);o.position.x=(a[0]+b[0])/2;o.position.z=(a[1]+b[1])/2;o.rotation.y=-Math.atan2(dz,dx);return o}const pts=[[0,0],[-6.00084,42.00351],[-47.00281,7.00170],[-36.00088,-9.00123]];let shape=new T.Shape();pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));shape.closePath();let land=new T.Mesh(new T.ShapeGeometry(shape),grass);land.rotation.x=-Math.PI/2;land.position.y=-.025;scene.add(land);const soilBase=box(scene,-75,-30,-.23,100,100,.2,earth);// Corner B is the south-eastern (bottom-right on survey) vertex.
@@ -17,6 +17,7 @@ function wallInfo(title,length,height,thickness,blockArea=length*height,sectionN
   const blocks = Math.ceil(Math.max(0,blockArea)/.08-1e-9);
   return {
     title,
+    isWall:true,
     detail:`${metres(length)} long · ${metres(height)} high · ${thicknessMM} mm thick`,
     quantity:`Approx. ${blocks.toLocaleString('en')} blocks`,
     material:`Masonry blocks · 400 × 200 mm nominal face module · ${thicknessMM} mm modeled wall`,
@@ -616,6 +617,7 @@ onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix
 let clock=new T.Clock();
 let firstRender = true;
 renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);exploreMode.update(dt);updateLabels();renderExtensionFrame();
+  updateWallHint(dt);
   if (firstRender) {
     firstRender = false;
     interfaceControls.showGestureGuide();
@@ -1114,12 +1116,14 @@ function inspectVisibleHit(hit) {
   }
   return {title:category,detail:partSize(mesh)};
 }
-function inspectAt(x,y) {
+function nearestInspectionHit(x,y,far=Infinity) {
   const rect = viewport.getBoundingClientRect();
   inspectionPointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
   inspectionRay.setFromCamera(inspectionPointer,camera);
+  inspectionRay.far = far;
   const candidates = [];
   scene.traverseVisible(object=>{
+    if (object.userData.inspectIgnore) return;
     if (object.isSprite && object.userData.inspect && object.material.opacity>.05) {
       candidates.push(object);
     } else if (object.isMesh && (object.userData.openingTarget || (object.material.visible && object.material.opacity>0))) {
@@ -1128,10 +1132,15 @@ function inspectAt(x,y) {
       candidates.push(object);
     }
   });
-  const hit = inspectionRay.intersectObjects(candidates,false)[0];
+  return inspectionRay.intersectObjects(candidates,false)[0];
+}
+function inspectAt(x,y) {
+  const hit = nearestInspectionHit(x,y);
   const info = hit && inspectVisibleHit(hit);
   inspectCard.hidden = !info;
   if (!info) return;
+  if (info.isWall) wallHintSeen = true;
+  wallHint?.remove();
   $('inspectTitle').textContent = info.title;
   for (const [id,value] of [
     ['inspectBody',info.detail],['inspectQuantity',info.quantity],
@@ -1148,7 +1157,7 @@ function movedFromTap(event) {
 }
 viewport.addEventListener('pointerdown',event=>{
   activePointers.add(event.pointerId);
-  if (activePointers.size!==1 || event.button!==0 || exploreMode.active || walking || extensionMotion) {
+  if (activePointers.size!==1 || event.button!==0 || walking || extensionMotion) {
     cancelInspectionGesture();
     return;
   }
@@ -1171,6 +1180,36 @@ for (const event of ['pointercancel','lostpointercapture']) {
   });
 }
 viewport.addEventListener('wheel',cancelInspectionGesture,{passive:true});
+let wallHintSeen = false, wallHint = null, wallHintPoll = 0;
+function updateWallHint(dt) {
+  if (wallHintSeen || walking || extensionMotion || !inspectCard.hidden) return;
+  wallHintPoll += dt;
+  if (wallHintPoll < .20) return;
+  wallHintPoll = 0;
+  if (document.querySelector('.viewer-gesture-guide')) return;
+  const rect = viewport.getBoundingClientRect();
+  const hit = nearestInspectionHit(rect.left+rect.width/2,rect.top+rect.height/2,exploreMode.active?6:10);
+  if (!hit || !inspectVisibleHit(hit)?.isWall) return;
+
+  wallHintSeen = true;
+  wallHint = document.createElement('div');
+  wallHint.className = 'viewer-glass viewer-wall-hint';
+  wallHint.setAttribute('role','note');
+  const touch = matchMedia('(pointer:coarse)').matches;
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    const hand = document.createElement('img');
+    hand.src = './assets/hand-tap.gif';
+    hand.width = hand.height = 56;
+    hand.alt = '';
+    hand.decoding = 'async';
+    wallHint.append(hand);
+  }
+  wallHint.append(touch?'Tap for details':'Click for details');
+  $('viewer-interface').append(wallHint);
+  const hint = wallHint;
+  setTimeout(()=>hint.classList.add('is-dismissing'),2100);
+  setTimeout(()=>hint.remove(),2300);
+}
 const wallMeshes = [...wallDetails];
 for (const group of blockGroups) group.traverse(mesh=>{if(mesh.isMesh)wallMeshes.push(mesh);});
 const roofMeshes = [];
@@ -1312,6 +1351,7 @@ function renderExtensionFrame() {
 }
 function setViewerView({scope,floor,layers,focus,extension,instant}) {
   inspectCard.hidden = true;
+  wallHint?.remove();
   selectExtension(extension,instant);
   const site = scope==='site';
   const hostel = site || scope==='hostel';

@@ -79,3 +79,8 @@ body.viewer-ready #inspectCard{top:calc(max(12px,env(safe-area-inset-top)) + 68p
 .explore-run{right:max(20px,env(safe-area-inset-right));margin:0;min-width:64px;min-height:53px;border-radius:18px;border:1px solid #e2e8dbb0;background:#263d32d9;font:650 15px system-ui}
 .explore-run[aria-pressed=true]{background:#174536;border-color:#b2e3c5;color:#fff}
 @media(pointer:coarse){.explore-touch{display:inline}.explore-mouse{display:none}}
+
+.viewer-wall-hint{top:calc(50% - 52px);width:max-content;display:flex;align-items:center;gap:2px;min-height:35px;padding:4px 10px;border-radius:16px;background:#f7f4ebed;color:#23362e;font-size:13px;font-weight:650;pointer-events:none;transition:opacity .18s ease}
+.viewer-wall-hint img{display:block;flex:none;margin:-12px -6px -12px -8px;mix-blend-mode:multiply}
+.viewer-wall-hint.is-dismissing{opacity:0}
+@media(prefers-reduced-motion:reduce){.viewer-wall-hint{transition:none}}

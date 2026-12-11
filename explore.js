@@ -16,6 +16,7 @@ function makeAvatar() {
     const part = new T.Mesh(geometry,material);
     part.position.set(x,y,z);
     part.castShadow = true;
+    part.userData.inspectIgnore = true;
     parent.add(part);
     return part;
   }
