@@ -214,7 +214,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
 
 
 function showGestureGuide(container,icon) {
-  const storageKey = 'bunda-gesture-guide-seen-v2';
+  const storageKey = 'bunda-gesture-guide-seen-v3';
   try {
     if (sessionStorage.getItem(storageKey)) return;
     sessionStorage.setItem(storageKey,'1');
@@ -227,7 +227,7 @@ function showGestureGuide(container,icon) {
   guide.setAttribute('role','note');
   const animatePinch = matchMedia('(pointer:coarse) and (prefers-reduced-motion:no-preference)').matches;
   const pinch = animatePinch
-    ? '<img class="viewer-pinch-animation" src="./assets/pinch-out.gif" width="57" height="57" alt="" decoding="async">'
+    ? '<img class="viewer-pinch-animation" src="./assets/pinch-out.webp" width="57" height="57" alt="" decoding="async">'
     : icon('pinch');
   guide.innerHTML = `
     <span>${icon('drag')} Drag to rotate</span>

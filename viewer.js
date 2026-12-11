@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=pinch-guide';
+import { mountViewerControls } from './controls.js?v=transparent-hints';
 import { createExploreMode } from './explore.js?v=wall-hint';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,600);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
@@ -1188,17 +1188,24 @@ function updateWallHint(dt) {
   wallHintPoll = 0;
   if (document.querySelector('.viewer-gesture-guide')) return;
   const rect = viewport.getBoundingClientRect();
-  const hit = nearestInspectionHit(rect.left+rect.width/2,rect.top+rect.height/2,exploreMode.active?6:10);
-  if (!hit || !inspectVisibleHit(hit)?.isWall) return;
+  const screenY = rect.top+rect.height*.5;
+  const sampleXs = exploreMode.active?[.61,.40,.5]:[.5];
+  const screenX = sampleXs.map(fraction=>rect.left+rect.width*fraction).find(x=>{
+    const hit = nearestInspectionHit(x,screenY,exploreMode.active?6:10);
+    return hit && inspectVisibleHit(hit)?.isWall;
+  });
+  if (screenX===undefined) return;
 
   wallHintSeen = true;
   wallHint = document.createElement('div');
   wallHint.className = 'viewer-glass viewer-wall-hint';
   wallHint.setAttribute('role','note');
+  wallHint.style.left = `${screenX}px`;
+  wallHint.style.top = `${screenY+22}px`;
   const touch = matchMedia('(pointer:coarse)').matches;
   if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
     const hand = document.createElement('img');
-    hand.src = './assets/hand-tap.gif';
+    hand.src = './assets/hand-tap.webp';
     hand.width = hand.height = 56;
     hand.alt = '';
     hand.decoding = 'async';
