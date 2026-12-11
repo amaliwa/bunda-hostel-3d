@@ -1,4 +1,5 @@
-import { mountViewerControls } from './controls.js?v=gesture-guide';
+import { mountViewerControls } from './controls.js?v=explore';
+import { createExploreMode } from './explore.js?v=explore';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=mat(0xe9e5db),slab=mat(0xc4c2ba),roofmat=mat(0x823d36),grass=mat(0x9ca875),earth=mat(0xb59a76),pave=mat(0xc4a477),fence=mat(0xa39b8e),bed=mat(0xb7c9c5),wood=mat(0x8c6b4d),glass=mat(0x58777e);function box(g,x,z,y,w,d,h,m=white){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x+w/2,y+h/2,z+d/2);g.add(o);return o}function line(g,a,b,h,m,y=0,t=.23){let dx=b[0]-a[0],dz=b[1]-a[1],o=box(g,0,0,y,Math.hypot(dx,dz),t,h,m);o.position.x=(a[0]+b[0])/2;o.position.z=(a[1]+b[1])/2;o.rotation.y=-Math.atan2(dz,dx);return o}const pts=[[0,0],[-6.00084,42.00351],[-47.00281,7.00170],[-36.00088,-9.00123]];let shape=new T.Shape();pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));shape.closePath();let land=new T.Mesh(new T.ShapeGeometry(shape),grass);land.rotation.x=-Math.PI/2;land.position.y=-.025;scene.add(land);const soilBase=box(scene,-75,-30,-.23,100,100,.2,earth);// Corner B is the south-eastern (bottom-right on survey) vertex.
@@ -278,10 +279,11 @@ for (const side of [1,-1]) {
   box(hinge,-.031,edge+.10,.40,.012,entranceLeafWidth-.20,1.32,glass);
 }
 // Stair rises toward rear landing; 18 risers, 17 goings. 3.2 m provisional rise reconciles slab level.
+const stairTreads = [];
 const groundStair = new T.Group(), upperStair = new T.Group();
 ground.add(groundStair);
 upper.add(upperStair);
-for(let i=0;i<17;i++)box(groundStair,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab);
+for(let i=0;i<17;i++)stairTreads.push(box(groundStair,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab));
 const rail=mat(0x555e60);function rod(g,a,b,r=.025){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),rail);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m);}
 rod(groundStair,[sx, rise+.95,sz],[sx,3.2+.95,sz+run]);for(let i=0;i<=17;i+=2)rod(groundStair,[sx,(i+1)*rise,sz+i*.28],[sx,(i+1)*rise+.95,sz+i*.28]);rod(upperStair,[sx,1,sz],[sx,1,sz+run]);for(let i=0;i<=8;i++)rod(upperStair,[sx,0,sz+i*run/8],[sx,1,sz+i*run/8]);rod(upperStair,[sx,1,sz],[sx+sw,1,sz]);
 const structure = new T.Group(), longerStructure = new T.Group();
@@ -424,7 +426,7 @@ renderer.domElement.onpointermove=e=>{if(drag&&walking){yaw-=(e.clientX-drag[0])
 renderer.domElement.onpointerup=()=>drag=null;
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
 let clock=new T.Clock();
-renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);updateLabels();renderExtensionFrame()});
+renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);exploreMode.update(dt);updateLabels();renderExtensionFrame()});
 
 const study=new T.Group();building.add(study);study.visible=false;
 const concreteMat=mat(0xaab5bf), footingMat=mat(0xb69b78);
@@ -745,7 +747,7 @@ const inspectCard=document.createElement('aside');inspectCard.id='inspectCard';i
 pressed('inspect',false);pressed('plview',false);
 const raycaster=new T.Raycaster(),pointer=new T.Vector2();let tapStart=null;
 renderer.domElement.addEventListener('pointerdown',e=>{tapStart={x:e.clientX,y:e.clientY}});
-renderer.domElement.addEventListener('pointerup',e=>{if(walking||!tapStart||Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>7){tapStart=null;return}tapStart=null;let rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);let hits=raycaster.intersectObjects(scene.children,true),info=null;for(const hit of hits){let o=hit.object;if(o.material?.opacity===0)continue;let visible=true;for(let parent=o;parent;parent=parent.parent)if(!parent.visible){visible=false;break}if(!visible)continue;while(o&&!o.userData.inspect)o=o.parent;if(o&&o.userData.inspect){info=o.userData.inspect;break}}if(!info){inspectCard.hidden=true;return}$('inspectTitle').textContent=info.title;$('inspectBody').textContent=typeof info.detail==='function'?info.detail():info.detail;inspectCard.hidden=false});
+renderer.domElement.addEventListener('pointerup',e=>{if(exploreMode.active||walking||!tapStart||Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>7){tapStart=null;return}tapStart=null;let rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);let hits=raycaster.intersectObjects(scene.children,true),info=null;for(const hit of hits){let o=hit.object;if(o.material?.opacity===0)continue;let visible=true;for(let parent=o;parent;parent=parent.parent)if(!parent.visible){visible=false;break}if(!visible)continue;while(o&&!o.userData.inspect)o=o.parent;if(o&&o.userData.inspect){info=o.userData.inspect;break}}if(!info){inspectCard.hidden=true;return}$('inspectTitle').textContent=info.title;$('inspectBody').textContent=typeof info.detail==='function'?info.detail():info.detail;inspectCard.hidden=false});
 const wallMeshes = [...wallDetails];
 for (const group of blockGroups) group.traverse(mesh=>{if(mesh.isMesh)wallMeshes.push(mesh);});
 const roofMeshes = [];
@@ -969,8 +971,42 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
 
 $('stage').value = 'finish';
 stage();
+const exploreMode = createExploreMode({scene,camera,canvas:renderer.domElement,container:$('viewer-interface')});
+function setExploreMode(active, extension) {
+  if (!active) {
+    exploreMode.stop();
+    orbit.enabled = true;
+    return;
+  }
+  stopWalking();
+  cameraTween = null;
+  orbit.enabled = false;
+  inspectCard.hidden = true;
+  setViewerView({scope:'site',floor:'all',layers:{walls:true,roof:false,appliances:true},extension,instant:true});
+  const visible = mesh=>{
+    for (let node=mesh;node;node=node.parent) if (!node.visible) return false;
+    return true;
+  };
+  const colliders = [...blockGroups.map(group=>group.children[0]),...wallDetails];
+  for (const group of [perimeterFence,sharedGatehouseWalls,guard,latrineWalls,entrance,parking]) {
+    group.traverse(mesh=>{
+      if (mesh.isMesh && !mesh.isInstancedMesh && mesh.geometry.type==='BoxGeometry') colliders.push(mesh);
+    });
+  }
+  const surfaces = [soilBase,land,...court.children,...stairTreads];
+  for (const group of [ground,upper,baselineGround,baselineUpper,extensionGround,extensionUpper,groundService,upperService,upperCorridorFloor]) {
+    for (const mesh of group.children) {
+      const size = mesh.geometry?.parameters;
+      if (mesh.isMesh && mesh.material===slab && size?.height<=.4 && mesh.position.y<=.2) surfaces.push(mesh);
+    }
+  }
+  const inward = new T.Vector3(-cd[1],0,cd[0]);
+  const spawn = new T.Vector3(entry[0],grassRise,entry[1]).addScaledVector(inward,2.6);
+  exploreMode.start({spawn,heading:inward,colliders:colliders.filter(visible),surfaces:surfaces.filter(visible)});
+}
 const interfaceControls = mountViewerControls($('viewer-interface'), {
   setView: setViewerView,
+  setExplore: setExploreMode,
   setSunlight(declination, time) {
     $('season').value = declination;
     $('time').value = time;

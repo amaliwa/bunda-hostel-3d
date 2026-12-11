@@ -1,4 +1,4 @@
-export function mountViewerControls(container, {setView, setSunlight, resetScene}) {
+export function mountViewerControls(container, {setView, setSunlight, resetScene, setExplore}) {
   const $ = id => document.getElementById(id);
   const iconPaths = {
     building:'M3 21h18M5 21V7h8v14m0-11h6v11M8 10h2m-2 4h2m-2 4h2m6-5h1m-1 4h1',
@@ -17,7 +17,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconPaths[name]}"/></svg>`;
   const header = document.createElement('header');
   header.className = 'viewer-glass viewer-header';
-  header.innerHTML = `<span class="viewer-brand">${icon('building')} Bunda Hostel</span><button type="button" id="dock-reset" aria-label="Reset view" title="Reset view">${icon('reset')}</button>`;
+  header.innerHTML = `<span class="viewer-brand">${icon('building')} Bunda Hostel</span><div class="viewer-header-actions"><button type="button" id="viewer-explore" aria-pressed="false">Explore</button><button type="button" id="dock-reset" aria-label="Reset view" title="Reset view">${icon('reset')}</button></div>`;
   const dockUI = document.createElement('section');
   dockUI.className = 'viewer-glass viewer-dock';
   dockUI.setAttribute('aria-label','Viewer controls');
@@ -67,6 +67,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const systems = {plumbing:false,electrical:false};
   let scope = 'hostel', floor = 'ground';
   let extension = false;
+  let exploring = false;
   let month = 'Dec';
 
   function currentLayers() {
@@ -172,6 +173,17 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
       syncLayers(wasFoundation);
     }
   });
+  function toggleExplore() {
+    exploring = !exploring;
+    const button = $('viewer-explore');
+    button.textContent = exploring?'Exit explore':'Explore';
+    button.setAttribute('aria-pressed',String(exploring));
+    $('dock-reset').hidden = dockUI.hidden = exploring;
+    setExplore(exploring,extension);
+    if (!exploring) syncLayers(true);
+  }
+  $('viewer-explore').onclick = toggleExplore;
+  addEventListener('keydown',event=>{if (exploring && event.key==='Escape') toggleExplore();});
   timeScrubber.addEventListener('input',syncSunlight);
   $('dock-reset').onclick = () => {
     resetScene();
