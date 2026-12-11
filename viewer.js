@@ -983,6 +983,7 @@ function setExploreMode(active, extension) {
   orbit.enabled = false;
   inspectCard.hidden = true;
   setViewerView({scope:'site',floor:'all',layers:{walls:true,roof:false,appliances:true},extension,instant:true});
+  labels.visible = false;
   const visible = mesh=>{
     for (let node=mesh;node;node=node.parent) if (!node.visible) return false;
     return true;
@@ -1002,7 +1003,9 @@ function setExploreMode(active, extension) {
   }
   const inward = new T.Vector3(-cd[1],0,cd[0]);
   const spawn = new T.Vector3(entry[0],grassRise,entry[1]).addScaledVector(inward,2.6);
-  exploreMode.start({spawn,heading:inward,colliders:colliders.filter(visible),surfaces:surfaces.filter(visible)});
+  const heading = building.localToWorld(new T.Vector3(-3.5,0,loungeDoorCenter)).sub(spawn);
+  heading.y = 0;
+  exploreMode.start({spawn,heading:heading.normalize(),colliders:colliders.filter(visible),surfaces:surfaces.filter(visible)});
 }
 const interfaceControls = mountViewerControls($('viewer-interface'), {
   setView: setViewerView,
