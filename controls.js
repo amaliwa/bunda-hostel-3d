@@ -21,10 +21,14 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const card = (name,title) => `<button type="button" data-layer="${name}" aria-pressed="false">${icon(name)}<span>${title}</span></button>`;
   const solarMonths = [['Dec',-23.44],['Mar',0],['Jun',23.44],['Sep',0]];
   const scopes = [['site','Whole Site'],['hostel','Hostel'],['gatehouse','Gatehouse'],['latrine','Pit Latrine'],['tank','Water Tank'],['fence','Fence']];
+  const overviewViews = [
+    ['ground','Ground floor'],['first','First floor'],['full','Full building'],['site','Whole site'],
+  ];
   const floors = [['all','All Floors'],['foundation','Foundation'],['ground','Ground'],['first','First']];
   const pills = (items,key) => items.map(([value,label])=>`<button type="button" data-${key}="${value}" aria-pressed="false">${label}</button>`).join('');
   dockUI.innerHTML = `
     <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
+    <div class="viewer-overview" role="group" aria-label="Main views">${pills(overviewViews,'view')}</div>
     <div id="viewer-content" class="viewer-dock-content">
       <div class="viewer-dock-inner">
       <div class="viewer-tabs" role="group" aria-label="Control category">
@@ -57,7 +61,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const defaults = {walls:true,roof:false,appliances:true};
   const buildingLayers = new Map();
   const systems = {plumbing:false,electrical:false};
-  let scope = 'site', floor = 'all';
+  let scope = 'hostel', floor = 'ground';
   let extension = false;
   let month = 'Dec';
 
@@ -70,6 +74,12 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     const layers = currentLayers();
     const {xray,enabled} = setView({scope,floor,layers:{...layers,...systems},focus,extension,instant});
     $('viewer-xray').hidden = !xray;
+    const view = scope==='site'?'site':scope==='hostel'
+      ? (floor==='all' && layers.roof?'full':floor)
+      : null;
+    dockUI.querySelectorAll('[data-view]').forEach(button=>{
+      button.setAttribute('aria-pressed',String(button.dataset.view===view));
+    });
     $('viewer-extension-row').hidden = scope!=='site' && scope!=='hostel';
     $('viewer-extension').setAttribute('aria-pressed',String(extension));
     $('viewer-extension-note').hidden = !extension || $('viewer-extension-row').hidden;
@@ -107,7 +117,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     dockUI.dataset.collapsed = String(collapsed);
     $('viewer-content').inert = collapsed;
     grip.setAttribute('aria-expanded',String(!collapsed));
-    grip.setAttribute('aria-label',collapsed?'Expand controls':'Collapse controls');
+    grip.setAttribute('aria-label',collapsed?'More controls':'Collapse controls');
   }
   let pressY = null;
   let swiped = false;
@@ -131,6 +141,15 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   dockUI.addEventListener('click',event=>{
     const button = event.target.closest('button');
     if (!button || button.disabled) return;
+    const {view} = button.dataset;
+    if (view) {
+      scope = view==='site'?'site':'hostel';
+      floor = view==='site' || view==='full'?'all':view;
+      if (view==='full') currentLayers().roof = true;
+      collapseDock(true);
+      syncLayers(true);
+      return;
+    }
     const {tab,layer,scope:nextScope,floor:nextFloor,month:solarMonth} = button.dataset;
     if (tab) selectTab(tab);
     if (nextScope && nextScope!==scope) {scope=nextScope;syncLayers(true);}
@@ -151,19 +170,20 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   timeScrubber.addEventListener('input',syncSunlight);
   $('dock-reset').onclick = () => {
     resetScene();
-    scope = 'site';
-    floor = 'all';
+    scope = 'hostel';
+    floor = 'ground';
     extension = false;
     buildingLayers.clear();
     Object.assign(systems,{plumbing:false,electrical:false});
     month = 'Dec';
     timeScrubber.value = 12;
-    syncLayers(false,true);
+    syncLayers(true,true);
     syncSunlight();
     selectTab('building');
-    collapseDock(false);
+    collapseDock(true);
   };
-  syncLayers();
+  collapseDock(true);
+  syncLayers(true,true);
   syncSunlight();
   selectTab('building');
   return { collapse:()=>collapseDock(true) };
