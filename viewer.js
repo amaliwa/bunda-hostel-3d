@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=view-icons';
+import { mountViewerControls } from './controls.js?v=opening-measurements';
 import { createExploreMode } from './explore.js?v=explore-movement';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
@@ -772,8 +772,8 @@ const siteDimensions = new T.Group();
 const buildingDimensions = new T.Group();
 scene.add(siteDimensions);
 building.add(buildingDimensions);
-function dimensionLabel(parent, text, x, z) {
-  const sprite = label(text,x,z,.12);
+function dimensionLabel(parent, text, x, z, y=.12) {
+  const sprite = label(text,x,z,y);
   parent.add(sprite);
   sprite.material.depthTest = false;
   sprite.renderOrder = 10;
@@ -790,18 +790,45 @@ for (const [index, start] of pts.entries()) {
 }
 const footprintArea = 8.615*4.77 + 6.075*9.69 + 3.848*7.805;
 const envelopeWidth = 9.923 + 2.537;
-const envelopeLength = end;
-const envelope = new T.LineLoop(
-  new T.BufferGeometry().setFromPoints([
-    [-2.537,0],[9.923,0],[9.923,end],[-2.537,end],
-  ].map(([x,z])=>new T.Vector3(x,.09,z))),
-  new T.LineDashedMaterial({color:0x285e52,dashSize:.45,gapSize:.25,depthTest:false}),
-);
-envelope.computeLineDistances();
-envelope.renderOrder = 9;
-buildingDimensions.add(envelope);
-dimensionLabel(buildingDimensions,`Footprint ≈ ${Math.round(footprintArea)} m²`,3.7,6.6);
-dimensionLabel(buildingDimensions,`${envelopeWidth.toFixed(2)} × ${envelopeLength.toFixed(2)} m`,3.7,9.3);
+const envelopeMaterial = new T.LineDashedMaterial({color:0x285e52,dashSize:.45,gapSize:.25,depthTest:false});
+const footprints = [0,extensionBay].map(extra=>{
+  const group = new T.Group();
+  buildingDimensions.add(group);
+  const length = end+extra;
+  const envelope = new T.LineLoop(
+    new T.BufferGeometry().setFromPoints([
+      [-2.537,0],[9.923,0],[9.923,length],[-2.537,length],
+    ].map(([x,z])=>new T.Vector3(x,.09,z))),
+    envelopeMaterial,
+  );
+  envelope.computeLineDistances();
+  envelope.renderOrder = 9;
+  group.add(envelope);
+  const area = footprintArea+6.075*extra;
+  dimensionLabel(group,`Footprint ≈ ${Math.round(area)} m²`,-4.2,7.2);
+  dimensionLabel(group,`${envelopeWidth.toFixed(2)} × ${length.toFixed(2)} m`,3.7,-1.15);
+  return group;
+});
+const roomMeasurements = [ground,upper].map((floor,index)=>{
+  const group = new T.Group();
+  floor.add(group);
+  for (let room=0;room<4;room++) {
+    const name = room===3?'Added room':`Room ${1+room+index*3}`;
+    dimensionLabel(group,`${name} · 3.50 × 3.00 m`,1.98,Z+.23+room*3.115+1.5,.3);
+  }
+  group.visible = false;
+  return group;
+});
+const bedroomNames = labelItems
+  .filter(({sp,room})=>room && /^(Room \d+|Added bedroom)$/.test(sp.userData.inspect?.title))
+  .map(({sp})=>sp);
+
+function selectMeasurementLayout(active) {
+  footprints[0].visible = !active;
+  footprints[1].visible = active;
+  for (const group of roomMeasurements) group.children.at(-1).visible = active;
+}
+selectMeasurementLayout(false);
 const dimensionsButton = document.createElement('button');
 dimensionsButton.type = 'button';
 dimensionsButton.textContent = 'Dimensions';
@@ -811,6 +838,8 @@ dimensionsNote.textContent = 'Footprint includes the veranda. Dashed box shows t
 $('siteplan').parentElement.after(dimensionsNote);
 function showDimensions(on) {
   siteDimensions.visible = buildingDimensions.visible = on;
+  for (const group of roomMeasurements) group.visible = on;
+  for (const name of bedroomNames) name.visible = !on;
   dimensionsNote.hidden = !on;
   dimensionsButton.setAttribute('aria-pressed',String(on));
 }
@@ -963,6 +992,7 @@ function moveHostel(shift) {
 
 function showExtensionLayout(active) {
   extensionActive = active;
+  selectMeasurementLayout(active);
   for (const group of extensionGroups) group.visible = active;
   baselineGround.visible = baselineUpper.visible = baseWingRoof.visible = structure.visible = !active;
   fitStairOpening(extensionShift,end+(active?extensionBay:0));
@@ -1059,6 +1089,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   if (site || (hostel && !foundation) || gatehouse || fenceScope || latrineScope) enabled.push('walls');
   if ((hostel && allFloors) || gatehouse || latrineScope) enabled.push('roof');
   if (hostel && !foundation) enabled.push('appliances','electrical');
+  if ((hostel && !foundation) || fenceScope) enabled.push('measurements');
   if (hostel && allFloors) enabled.push('plumbing');
   const pipesOn = enabled.includes('plumbing') && layers.plumbing;
   const wiringOn = enabled.includes('electrical') && layers.electrical;
@@ -1086,6 +1117,15 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   sandLabel.visible = site;
   siteLabels.forEach(sprite=>{sprite.visible=site;});
   wallMeshes.forEach(mesh=>{mesh.visible=layers.walls;});
+  const measure = enabled.includes('measurements') && layers.measurements;
+  siteDimensions.visible = Boolean(measure && (site || fenceScope || groundWithFence));
+  buildingDimensions.visible = Boolean(measure && (allFloors || groundWithFence));
+  roomMeasurements[0].visible = Boolean(measure && groundWithFence);
+  roomMeasurements[1].visible = Boolean(measure && scope==='hostel' && floor==='first');
+  for (const name of bedroomNames) {
+    const onFirst = name.parent===roomUpper17 || name.parent===extensionUpper;
+    name.visible = !roomMeasurements[Number(onFirst)].visible;
+  }
   roofs.visible = hostel && allFloors && layers.roof;
   guardRoof.visible = gatehouse && layers.roof;
   latrine.visible = site || latrineScope;

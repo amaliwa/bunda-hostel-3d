@@ -12,6 +12,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     extension:'M12 4H4v16h16v-8M17 3v8m-4-4h8',
     chevron:'m6 15 6-6 6 6',
     reset:'M3 4v5h5M3 9a9 9 0 1 1 1 9',
+    measure:'M3 15 15 3l6 6L9 21zM6 12l3 3m0-6 2 2m1-5 3 3',
     walls:'M3 5h18v14H3zM3 12h18M9 5v7m6 0v7',
     roof:'m2 13 10-9 10 9M17 8V5h3v6',
     appliances:'M5 3h14v18H5zM5 10h14m-4-4v2m0 5v3',
@@ -51,7 +52,8 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
         <div class="viewer-strip" role="group" aria-label="Structure">${pills(scopes,'scope')}</div>
         <p id="viewer-extension-note" hidden>Concept · One extra bedroom per floor and a shifted stair</p>
         <div class="viewer-strip viewer-floors" role="group" aria-label="Hostel floor" hidden>${pills(floors,'floor')}</div>
-        <div class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
+        <div class="viewer-strip"><button type="button" data-layer="measurements" aria-pressed="false">${icon('measure')} <span>Measurements</span></button></div>
+        <div class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Furnishings')}</div>
       </div>
       <div id="viewer-systems" data-pane="systems" hidden>
         <div class="viewer-cards">${card('plumbing','Plumbing')}${card('electrical','Electrical')}</div>
@@ -68,7 +70,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   container.append(header,dockUI);
 
 
-  const defaults = {walls:true,roof:false,appliances:true};
+  const defaults = {walls:true,roof:false,appliances:false};
   const buildingLayers = new Map();
   const systems = {plumbing:false,electrical:false};
   let scope = 'hostel', floor = 'ground';
@@ -78,7 +80,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
 
   function currentLayers() {
     const key = scope==='hostel'?`hostel:${floor}`:scope;
-    if (!buildingLayers.has(key)) buildingLayers.set(key,{...defaults});
+    if (!buildingLayers.has(key)) buildingLayers.set(key,{...defaults,measurements:key==='hostel:ground'});
     return buildingLayers.get(key);
   }
   function syncLayers(focus=false, instant=false) {
