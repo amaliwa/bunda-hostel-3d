@@ -1,7 +1,7 @@
 import { mountViewerControls } from './controls.js?v=tap-inspect';
 import { createExploreMode } from './explore.js?v=explore-movement';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
+const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,600);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=mat(0xe9e5db),slab=mat(0xc4c2ba),roofmat=mat(0x823d36),grass=mat(0x9ca875),earth=mat(0xb59a76),pave=mat(0xc4a477),fence=mat(0xa39b8e),bed=mat(0xb7c9c5),wood=mat(0x8c6b4d),glass=mat(0x58777e);function box(g,x,z,y,w,d,h,m=white){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x+w/2,y+h/2,z+d/2);g.add(o);return o}function line(g,a,b,h,m,y=0,t=.23){let dx=b[0]-a[0],dz=b[1]-a[1],o=box(g,0,0,y,Math.hypot(dx,dz),t,h,m);o.position.x=(a[0]+b[0])/2;o.position.z=(a[1]+b[1])/2;o.rotation.y=-Math.atan2(dz,dx);return o}const pts=[[0,0],[-6.00084,42.00351],[-47.00281,7.00170],[-36.00088,-9.00123]];let shape=new T.Shape();pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));shape.closePath();let land=new T.Mesh(new T.ShapeGeometry(shape),grass);land.rotation.x=-Math.PI/2;land.position.y=-.025;scene.add(land);const soilBase=box(scene,-75,-30,-.23,100,100,.2,earth);// Corner B is the south-eastern (bottom-right on survey) vertex.
 const B=pts[1], A=pts[0], C=pts[2], D=pts[3];
 const unit=(a,b)=>{let d=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/d,(b[1]-a[1])/d]};
@@ -516,14 +516,20 @@ function defaultCameraPosition() {
   const portraitFit = T.MathUtils.clamp(.74/camera.aspect,1,1.65);
   return DEFAULT_CAM.clone().sub(DEFAULT_TARGET).multiplyScalar(portraitFit).add(DEFAULT_TARGET);
 }
-function frameSite(points) {
+function frameSite(points,portraitOverview=false) {
   const corners = points.map(([x,z])=>new T.Vector3(x,2.1,z));
   const target = new T.Box3().setFromPoints(corners).getCenter(new T.Vector3());
   const back = DEFAULT_CAM.clone().sub(DEFAULT_TARGET).normalize();
+  if (portraitOverview) {
+    // Turn the long axis of the site and road context into the tall part of the viewport.
+    const portrait = new T.Vector3(-64,84,-16).normalize();
+    const blend = 1-T.MathUtils.smoothstep(camera.aspect,.72,1.2);
+    back.lerp(portrait,blend).normalize();
+  }
   const right = new T.Vector3().crossVectors(camera.up,back).normalize();
   const up = new T.Vector3().crossVectors(back,right);
   const vertical = Math.tan(T.MathUtils.degToRad(camera.fov/2))*.72;
-  const horizontal = vertical*camera.aspect;
+  const horizontal = Math.tan(T.MathUtils.degToRad(camera.fov/2))*.8*camera.aspect;
   const distance = Math.max(...corners.map(corner=>{
     const delta = corner.clone().sub(target);
     return delta.dot(back)+Math.max(Math.abs(delta.dot(right))/horizontal,Math.abs(delta.dot(up))/vertical);
@@ -1295,7 +1301,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   }
   if (focus) {
     if (site) {
-      const {target,position} = frameSite([...pts,...cbRoadPoints,[-85,39],[-79,-9],[46,64]]);
+      const {target,position} = frameSite([...pts,...cbRoadPoints,[-85,39],[-79,-9],[46,64]],true);
       glideTo(position,target);
     }
     else if (fenceScope) $('top').click();
