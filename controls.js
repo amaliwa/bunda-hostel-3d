@@ -66,9 +66,9 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     if (!buildingLayers.has(key)) buildingLayers.set(key,{...defaults});
     return buildingLayers.get(key);
   }
-  function syncLayers(focus=false) {
+  function syncLayers(focus=false, instant=false) {
     const layers = currentLayers();
-    const {xray,enabled} = setView({scope,floor,layers:{...layers,...systems},focus,extension});
+    const {xray,enabled} = setView({scope,floor,layers:{...layers,...systems},focus,extension,instant});
     $('viewer-xray').hidden = !xray;
     $('viewer-extension-row').hidden = scope!=='site' && scope!=='hostel';
     $('viewer-extension').setAttribute('aria-pressed',String(extension));
@@ -143,8 +143,9 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     if (solarMonth) {month=solarMonth;syncSunlight();}
     if (button.id==='viewer-extension') {
       extension = !extension;
-      if (extension && floor==='foundation') floor = 'all';
-      syncLayers(true);
+      const wasFoundation = floor==='foundation';
+      if (extension && wasFoundation) floor = 'all';
+      syncLayers(wasFoundation);
     }
   });
   timeScrubber.addEventListener('input',syncSunlight);
@@ -157,7 +158,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
     Object.assign(systems,{plumbing:false,electrical:false});
     month = 'Dec';
     timeScrubber.value = 12;
-    syncLayers();
+    syncLayers(false,true);
     syncSunlight();
     selectTab('building');
     collapseDock(false);

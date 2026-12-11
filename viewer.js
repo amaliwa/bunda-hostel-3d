@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=extension-option';
+import { mountViewerControls } from './controls.js?v=extension-motion';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=mat(0xe9e5db),slab=mat(0xc4c2ba),roofmat=mat(0x823d36),grass=mat(0x9ca875),earth=mat(0xb59a76),pave=mat(0xc4a477),fence=mat(0xa39b8e),bed=mat(0xb7c9c5),wood=mat(0x8c6b4d),glass=mat(0x58777e);function box(g,x,z,y,w,d,h,m=white){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x+w/2,y+h/2,z+d/2);g.add(o);return o}function line(g,a,b,h,m,y=0,t=.23){let dx=b[0]-a[0],dz=b[1]-a[1],o=box(g,0,0,y,Math.hypot(dx,dz),t,h,m);o.position.x=(a[0]+b[0])/2;o.position.z=(a[1]+b[1])/2;o.rotation.y=-Math.atan2(dz,dx);return o}const pts=[[0,0],[-6.00084,42.00351],[-47.00281,7.00170],[-36.00088,-9.00123]];let shape=new T.Shape();pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));shape.closePath();let land=new T.Mesh(new T.ShapeGeometry(shape),grass);land.rotation.x=-Math.PI/2;land.position.y=-.025;scene.add(land);const soilBase=box(scene,-75,-30,-.23,100,100,.2,earth);// Corner B is the south-eastern (bottom-right on survey) vertex.
@@ -381,7 +381,7 @@ renderer.domElement.onpointermove=e=>{if(drag&&walking){yaw-=(e.clientX-drag[0])
 renderer.domElement.onpointerup=()=>drag=null;
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
 let clock=new T.Clock();
-renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateLabels();renderer.render(scene,camera)});
+renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);updateLabels();renderExtensionFrame()});
 
 const study=new T.Group();building.add(study);study.visible=false;
 const concreteMat=mat(0xaab5bf), footingMat=mat(0xb69b78);
@@ -684,21 +684,106 @@ for (const group of electrical20.slice(0,2)) {
 }
 
 let xrayActive = false;
-function selectExtension(active) {
-  if (extensionActive===active) return;
-  extensionActive = active;
-  const shift = active?extensionBay:0;
+const extensionGroups = [extensionGround,extensionUpper,extendedWingRoof,longerStructure];
+const extensionClip = new T.Plane();
+const clippedMaterials = new Map();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let extensionShift = 0;
+let extensionMotion = null;
+let revealDistance = null;
+
+function moveHostel(shift) {
+  extensionShift = shift;
   const [x,z] = sitePoint(hostelSite.along+planCenter.x,hostelSite.inward+planCenter.z+shift);
   pivot.position.set(x,0,z);
-  extensionGround.visible = extensionUpper.visible = extendedWingRoof.visible = longerStructure.visible = active;
+}
+
+function showExtensionLayout(active) {
+  extensionActive = active;
+  for (const group of extensionGroups) group.visible = active;
   baselineGround.visible = baselineUpper.visible = baseWingRoof.visible = structure.visible = !active;
+  const shift = active?extensionBay:0;
   groundStair.position.z = upperStair.position.z = shift;
   const stairLabel = roomGround17.children.find(sprite=>sprite.userData.inspect?.title==='Staircase');
   if (stairLabel) stairLabel.position.z = 10.5+shift;
-  rebuildCourt();
 }
-function setViewerView({scope,floor,layers,focus,extension}) {
-  selectExtension(extension);
+
+function finishExtensionMotion() {
+  extensionMotion = null;
+  revealDistance = null;
+  for (const material of clippedMaterials.values()) material.dispose();
+  clippedMaterials.clear();
+}
+
+function selectExtension(active, instant) {
+  if (!instant && active===(extensionMotion?.active ?? extensionActive)) return;
+  finishExtensionMotion();
+  if (instant || reducedMotion.matches) {
+    moveHostel(active?extensionBay:0);
+    showExtensionLayout(active);
+    rebuildCourt();
+    return;
+  }
+  showExtensionLayout(false);
+  rebuildCourt();
+  extensionMotion = {active,from:extensionShift,elapsed:0};
+}
+
+function updateExtension(dt) {
+  if (!extensionMotion) return;
+  const motion = extensionMotion;
+  motion.elapsed += dt;
+  const slide = Math.min(motion.elapsed/1.55,1);
+  const eased = slide*slide*(3-2*slide);
+  moveHostel(T.MathUtils.lerp(motion.from,motion.active?extensionBay:0,eased));
+  if (slide < 1) return;
+  if (motion.active && !extensionActive) {
+    showExtensionLayout(true);
+    rebuildCourt();
+  }
+  const reveal = Math.min((motion.elapsed-1.55)/.6,1);
+  if (motion.active && reveal < 1) {
+    revealDistance = extensionBay*(1-Math.pow(1-reveal,2));
+    return;
+  }
+  if (!motion.active) rebuildCourt();
+  finishExtensionMotion();
+}
+
+function renderExtensionFrame() {
+  if (revealDistance===null) {
+    renderer.render(scene,camera);
+    return;
+  }
+  building.updateWorldMatrix(true,false);
+  const edge = building.localToWorld(new T.Vector3(0,0,end+revealDistance));
+  const normal = building.localToWorld(new T.Vector3(0,0,end+revealDistance-1)).sub(edge).normalize();
+  extensionClip.setFromNormalAndCoplanarPoint(normal,edge);
+  const swaps = [];
+  for (const group of extensionGroups) {
+    group.traverseVisible(mesh=>{
+      if (!mesh.isMesh) return;
+      const source = mesh.material;
+      if (!clippedMaterials.has(source)) {
+        const clipped = source.clone();
+        clipped.clippingPlanes = [extensionClip];
+        clipped.clipShadows = true;
+        clippedMaterials.set(source,clipped);
+      }
+      swaps.push([mesh,source]);
+      mesh.material = clippedMaterials.get(source);
+    });
+  }
+  renderer.localClippingEnabled = true;
+  try {
+    renderer.render(scene,camera);
+  } finally {
+    renderer.localClippingEnabled = false;
+    for (const [mesh,source] of swaps) mesh.material = source;
+  }
+}
+function setViewerView({scope,floor,layers,focus,extension,instant}) {
+  selectExtension(extension,instant);
   const site = scope==='site';
   const hostel = site || scope==='hostel';
   const allFloors = site || floor==='all';
