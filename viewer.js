@@ -584,13 +584,14 @@ $('plview').onclick=()=>{study.visible=false;setGhosted(true);if($('plmode').val
 
 
 const roomGroups=[],fixtureGroups=[];
-const bunkGroups = [];
+const bedroomFurnishings = [];
 const bunkFrame = new T.MeshStandardMaterial({color:0x343738,roughness:.54,metalness:.38});
 const bunkMattress = mat(0xbdd3df), bunkTop = mat(0xe8eee9), bunkPillow = mat(0xf5eee2);
 
-function bunkBed(parent,x,z) {
+function bunkBed(parent,x,z,side) {
   const bunk = new T.Group();
   bunk.position.set(x,0,z);
+  bunk.scale.z = side;
   bunk.userData.inspect = {title:'Steel bunk bed',detail:'Two berths · tubular steel frame · 1.90 × 0.88 m mattresses'};
   parent.add(bunk);
   const tube = (start,end,radius=.017)=>rod(bunk,start,end,radius,bunkFrame);
@@ -616,15 +617,51 @@ function bunkBed(parent,x,z) {
   for (let rung=1;rung<=6;rung++) tube([1.48,rung*.23,.975],[1.83,rung*.23,.975]);
 }
 
-for (const [parent,first,count] of [[ground,0,3],[upper,0,3],[extensionGround,3,1],[extensionUpper,3,1]]) {
-  const bunks = new T.Group();
-  parent.add(bunks);
-  fixtureGroups.push(bunks);
-  bunkGroups.push(bunks);
-  for (let index=first;index<first+count;index++) {
-    const roomStart = Z+.23+index*3.115;
-    bunkBed(bunks,.39,roomStart+.15);
+const studyTimber = mat(0xb98c5f), lockerCase = mat(0x647b78);
+const lockerDoor = mat(0x8da5a1);
+
+function bedroomFurniture(parent,roomStart) {
+  const room = new T.Group();
+  room.position.z = roomStart;
+  parent.add(room);
+  // Inward-facing ladders stay outside the corridor door's 0.90 m opening.
+  bunkBed(room,1.30,.035,1);
+  bunkBed(room,1.30,2.965,-1);
+
+  const desk = new T.Group();
+  desk.userData.inspect = {title:'Shared study desk',detail:'1.40 × 0.45 m desktop under the bedroom window'};
+  room.add(desk);
+  box(desk,.24,.80,.72,.45,1.40,.045,studyTimber);
+  for (const x of [.26,.64]) for (const z of [.83,2.13]) {
+    box(desk,x,z,.02,.035,.035,.70,bunkFrame);
   }
+  const chair = new T.Group();
+  desk.add(chair);
+  box(chair,.66,1.31,.43,.39,.38,.04,studyTimber);
+  for (const x of [.68,1.0]) for (const z of [1.33,1.64]) {
+    box(chair,x,z,.02,.025,.025,x>.9?.77:.41,bunkFrame);
+  }
+  box(chair,1.002,1.32,.62,.032,.36,.17,studyTimber);
+
+  // Two stacked lockers flank each side of the window, above the desk.
+  for (const z of [.32,2.23]) {
+    const lockers = new T.Group();
+    lockers.userData.inspect = {title:'Wall-mounted study lockers',detail:'Two individual lockers beside the window'};
+    room.add(lockers);
+    box(lockers,.23,z,1.13,.31,.45,.88,lockerCase);
+    for (const y of [1.15,1.59]) {
+      box(lockers,.54,z+.015,y,.018,.42,.39,lockerDoor);
+      box(lockers,.558,z+.32,y+.16,.023,.027,.08,bunkFrame);
+    }
+  }
+}
+
+for (const [parent,first,count] of [[ground,0,3],[upper,0,3],[extensionGround,3,1],[extensionUpper,3,1]]) {
+  const furniture = new T.Group();
+  parent.add(furniture);
+  fixtureGroups.push(furniture);
+  bedroomFurnishings.push(furniture);
+  for (let index=first;index<first+count;index++) bedroomFurniture(furniture,Z+.23+index*3.115);
 }
 
 function roomGroup(parent){let g=new T.Group();parent.add(g);roomGroups.push(g);return g;}
@@ -1113,7 +1150,7 @@ function setExploreMode(active, extension) {
     return true;
   };
   const colliders = [...blockGroups.map(group=>group.children[0]),...wallDetails];
-  for (const group of [perimeterFence,sharedGatehouseWalls,guard,latrineWalls,entrance,parking,...bunkGroups]) {
+  for (const group of [perimeterFence,sharedGatehouseWalls,guard,latrineWalls,entrance,parking,...bedroomFurnishings]) {
     group.traverse(mesh=>{
       if (mesh.isMesh && !mesh.isInstancedMesh && mesh.geometry.type==='BoxGeometry') colliders.push(mesh);
     });
