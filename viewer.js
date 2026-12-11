@@ -145,7 +145,7 @@ function rebuildCourt() {
     plotRectangle(P,0,0,L,W),
     plotRectangle(localToPlot,-2.537,0,8.615,4.77),
     plotRectangle(localToPlot,0,4.77,6.075,9.69),
-    plotRectangle(localToPlot,6.075,6.655,3.848,7.805),
+    plotRectangle((x,z)=>localToPlot(x,z+extensionShift),6.075,6.655,3.848,7.805),
   ];
   if (extensionActive) turfCuts.push(plotRectangle(localToPlot,0,end,6.075,extensionBay));
   let turf = [pts];
@@ -168,23 +168,47 @@ const Z=4.77, end=Z+9.69, sx=4.845, sz=Z+3.5, run=17*.28, sw=1, rise=3.2/18;
 function openingWall(g,x,z,len,along,holes=[],th=.23){let cursor=0;for(const [a,b,lo,hi] of holes.sort((a,b)=>a[0]-b[0])){if(a>cursor)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?a-cursor:th,along?th:a-cursor);if(lo>0)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,lo,0);if(hi<2.7){let lh=Math.min(.2,2.7-hi);wallDetails.push(box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lh,slab));if(hi+lh<2.7)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,2.7-hi-lh,hi+lh);}cursor=b;}if(cursor<len)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?len-cursor:th,along?th:len-cursor);}
 function door(g,x,z,along,w=.9){}
 function windowWall(g,x,z,len,along,holes){openingWall(g,x,z,len,along,holes);}
-function plan(g,isUpper,extra=0){const wingEnd=end+extra,stairStart=sz+extra,wingLength=wingEnd-Z;let service=Z+(isUpper?4.885:1.885);let floor=(x,z,w,d)=>box(g,x,z,isUpper?-.15:-.08,w,d,isUpper?.15:.1,slab);if(isUpper){floor(0,Z,sx,wingLength);floor(sx,Z,6.075-sx,stairStart-Z);floor(sx+sw,stairStart,6.075-sx-sw,run);floor(sx,stairStart+run,6.075-sx,wingEnd-stairStart-run);}else floor(0,Z,6.075,wingLength);floor(6.075,service,3.848,end-service);
+const groundService = new T.Group(), upperService = new T.Group();
+ground.add(groundService);
+upper.add(upperService);
+const upperCorridorFloor = new T.Group();
+upper.add(upperCorridorFloor);
+const corridorLeadingSlab = box(upperCorridorFloor,sx,0,-.15,6.075-sx,1,.15,slab);
+const corridorTrailingSlab = box(upperCorridorFloor,sx,0,-.15,6.075-sx,1,.15,slab);
+function sizeCorridorSlab(mesh,start,stop) {
+  mesh.visible = stop>start;
+  mesh.position.z = (start+stop)/2;
+  mesh.scale.z = Math.max(.001,stop-start);
+}
+function fitStairOpening(shift,wingEnd) {
+  sizeCorridorSlab(corridorLeadingSlab,Z,Math.min(wingEnd,sz+shift));
+  sizeCorridorSlab(corridorTrailingSlab,sz+shift+run,wingEnd);
+}
+fitStairOpening(0,end);
+function plan(g,isUpper,extra=0){
+const wingEnd=end+extra,wingLength=wingEnd-Z;
+const service=Z+(isUpper?4.885:1.885)+extra;
+if(isUpper) {
+  box(g,0,Z,-.15,sx,wingLength,.15,slab);
+  box(g,sx+sw,Z,-.15,6.075-sx-sw,wingLength,.15,slab);
+} else box(g,0,Z,-.08,6.075,wingLength,.1,slab);
 const windows = [[1.228,2.228,1.1,2.1],[4.343,5.343,1.1,2.1],[7.458,8.458,1.1,2.1]];
 if (extra) windows.push([10.573,11.573,1.1,2.1]);
 windowWall(g,0,Z,wingLength,false,windows);
 if(isUpper)wall(g,0,Z,6.075,.23);else wall(g,0,Z,3.845,.23);
-if (extra) {
-  windowWall(g,0,wingEnd-.23,6.075,true,[[4.345,5.345,1.1,2.1]]);
-  wall(g,6.075,end-.23,3.848,.23);
-  wall(g,5.845,end,.23,extra);
-} else windowWall(g,0,end-.23,9.923,true,[[4.345,5.345,1.1,2.1]]);
+windowWall(g,0,wingEnd-.23,6.075,true,[[4.345,5.345,1.1,2.1]]);
 windowWall(g,6.075,Z,service-Z,false,isUpper?[[3.636,4.636,1.1,2.1]]:[]);
-if(isUpper)wall(g,6.075,service,3.848,.23);else openingWall(g,6.075,service,3.848,true,[[1.368,2.868,.6,2.1]]);
-let wh=[];if(isUpper){for(let i=0;i<4;i++){let q=end-service-4.573+.43+i*1.115;wh.push([q,q+.6,1.5,2.1]);}}else{wh.push([1.05,1.95,0,2.1]);let start=service+.23+2.77+.23;for(let i=0;i<4;i++){let q=start-service+i*1.115+.2;wh.push([q,q+.6,1.5,2.1]);}}openingWall(g,9.693,service,end-service,false,wh);
 const roomCount=extra?4:3;
 for(let i=0;i<roomCount;i++){let z=Z+.23+i*3.115;if(i<roomCount-1)wall(g,.23,z+3,3.5,.115);openingWall(g,3.73,z,3,false,[[1.05,1.95,0,2.1]],.115);door(g,2.83,z+1.05,true);}
+}
+function servicePlan(g,isUpper) {
+const service=Z+(isUpper?4.885:1.885);
+box(g,6.075,service,isUpper?-.15:-.08,3.848,end-service,isUpper?.15:.1,slab);
+wall(g,6.075,end-.23,3.848,.23);
+if(isUpper)wall(g,6.075,service,3.848,.23);else openingWall(g,6.075,service,3.848,true,[[1.368,2.868,.6,2.1]]);
+let wh=[];if(isUpper){for(let i=0;i<4;i++){let q=end-service-4.573+.43+i*1.115;wh.push([q,q+.6,1.5,2.1]);}}else{wh.push([1.05,1.95,0,2.1]);let start=service+.23+2.77+.23;for(let i=0;i<4;i++){let q=start-service+i*1.115+.2;wh.push([q,q+.6,1.5,2.1]);}}openingWall(g,9.693,service,end-service,false,wh);
 // Ground sheet 11: laundry is sole internal access to washrooms.
-if(isUpper){openingWall(g,6.075,service,end-service,false,[extra?[.30,1.20,0,2.1]:[end-service-1.13,end-service-.23,0,2.1]]);let wash=service+.23,usable=end-.23-wash;for(let i=1;i<4;i++)wall(g,7.575,wash+i*usable/4,2.118,.115);}else{
+if(isUpper){openingWall(g,6.075,service,end-service,false,[[end-service-1.13,end-service-.23,0,2.1]]);let wash=service+.23,usable=end-.23-wash;for(let i=1;i<4;i++)wall(g,7.575,wash+i*usable/4,2.118,.115);}else{
 openingWall(g,6.075,service,end-service,false,[[.23,1.13,0,2.1]]);
 const split=service+.23+2.77, wash=split+.23, cx=6.305+1.27;
 openingWall(g,6.305,split,3.388,true,[[0,.9,0,2.1]]);
@@ -196,10 +220,13 @@ for(let i=0;i<4;i++){let zz=wash+i*1.115;wall(g,cx,zz,.115,.1);box(g,cx,zz+.1,2.
 }
 const extensionBay = 3.115;
 let extensionActive = false;
+let extensionShift = 0;
 const baselineGround = new T.Group(), baselineUpper = new T.Group();
 const extensionGround = new T.Group(), extensionUpper = new T.Group();
 ground.add(baselineGround,extensionGround);
 upper.add(baselineUpper,extensionUpper);
+servicePlan(groundService,false);
+servicePlan(upperService,true);
 plan(baselineGround,false);
 plan(baselineUpper,true);
 plan(extensionGround,false,extensionBay);
@@ -214,9 +241,10 @@ const loungeDoorCenter = loungeDoorStart + loungeDoorWidth / 2;
 // Two 150 mm rises: from the low apron to the tread, then to the veranda slab.
 const entryTread = box(ground,-2.887,loungeDoorCenter-.8,sandLevel-hostelLift,.35,1.6,verandaRiser,slab);
 entryTread.userData.inspect = {title:'Veranda steps',detail:'Two 150 mm modeled rises from Open Space to the veranda'};
-for (const [x,z,w,d] of [[-2.537,0,8.615,4.77],[0,4.77,6.075,9.69],[6.075,6.655,3.848,7.805]]) {
+for (const [x,z,w,d] of [[-2.537,0,8.615,4.77],[0,4.77,6.075,9.69]]) {
   box(ground,x,z,-hostelLift,w,d,hostelLift-.08,slab);
 }
+box(groundService,6.075,6.655,-hostelLift,3.848,7.805,hostelLift-.08,slab);
 const loungeDoorHeight = 2.1; // Viewer height pending elevation confirmation.
 box(ground,-2.537,0,-.08,8.615,4.77,.1,slab);
 // Sheet 11: the sink window is on the end wall. Enter from the veranda.
@@ -259,12 +287,10 @@ rod(groundStair,[sx, rise+.95,sz],[sx,3.2+.95,sz+run]);for(let i=0;i<=17;i+=2)ro
 const structure = new T.Group(), longerStructure = new T.Group();
 ground.add(structure,longerStructure);
 function wingOutline(extra=0) {
-  const rear = end+extra;
-  const points = [[0,Z],[6.075,Z],[6.075,Z+4.885],[9.923,Z+4.885],[9.923,end]];
-  if (extra) points.push([6.075,end],[6.075,rear]);
-  points.push([0,rear],[0,Z]);
-  return points;
+  return [[6.075,Z+4.885+extra],[6.075,Z],[0,Z],[0,end+extra],[6.075,end+extra]];
 }
+const serviceOutline = [[6.075,Z+4.885],[9.923,Z+4.885],[9.923,end],[6.075,end]];
+for (let i=1;i<serviceOutline.length;i++) line(groundService,serviceOutline[i-1],serviceOutline[i],.15,slab,2.9,.23);
 for (const [group,extra] of [[structure,0],[longerStructure,extensionBay]]) {
   const outline = wingOutline(extra);
   for (let i=1;i<outline.length;i++) line(group,outline[i-1],outline[i],.15,slab,2.9,.23);
@@ -272,7 +298,10 @@ for (const [group,extra] of [[structure,0],[longerStructure,extensionBay]]) {
 longerStructure.visible = false;
 function beam(g,a,b,width=.075,depth=.15){let v=new T.Vector3(...a),q=new T.Vector3(...b),delta=q.clone().sub(v);let mesh=new T.Mesh(new T.BoxGeometry(width,delta.length(),depth),timber);mesh.position.copy(v.add(q).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());g.add(mesh)}function roofAssembly(x,z,w,d,y,rise,parent=roofs){let frame=new T.Group(),sheet=new T.Group();parent.add(frame,sheet);frameGroups.push(frame);sheetGroups.push(sheet);const n=Math.ceil(d/.7);for(let i=0;i<=n;i++){let zz=z+d*i/n;beam(frame,[x,y,zz],[x+w/2,y+rise,zz]);beam(frame,[x+w/2,y+rise,zz],[x+w,y,zz]);beam(frame,[x,y,zz],[x+w,y,zz],.075,.1);beam(frame,[x+w/2,y,zz],[x+w/2,y+rise,zz],.05,.075);}for(let side=0;side<2;side++){let start=side?x+w/2:x,sign=side?-1:1;for(let j=0;j<=4;j++){let xx=start+w/2*j/4,yy=y+(side?rise*(1-j/4):rise*j/4);beam(frame,[xx,yy,z],[xx,yy,z+d],.05,.075);}let slope=Math.hypot(w/2,rise);let panel=new T.Mesh(new T.BoxGeometry(slope,.035,d),roofmat);panel.position.set(start+w/4,y+rise/2+.08,z+d/2);panel.rotation.z=sign*Math.atan2(rise,w/2);sheet.add(panel);for(let k=0;k<=Math.ceil(d/.18);k++){let zz=z+Math.min(d,k*.18);let rib=new T.Mesh(new T.BoxGeometry(slope,.035,.035),roofmat);rib.position.set(start+w/4,y+rise/2+.105,zz);rib.rotation.z=panel.rotation.z;sheet.add(rib);}}}
 roofAssembly(-1.65,-.1,7.85,4.98,2.9,.45);
-roofAssembly(6.075,9.55,3.95,5.02,6,.35);
+const serviceRoof = new T.Group();
+roofs.add(serviceRoof);
+roofAssembly(6.075,9.55,3.95,5.02,6,.35,serviceRoof);
+for (let i=1;i<serviceOutline.length;i++) line(serviceRoof,serviceOutline[i-1],serviceOutline[i],.99,slab,6);
 const baseWingRoof = new T.Group(), extendedWingRoof = new T.Group();
 roofs.add(baseWingRoof,extendedWingRoof);
 for (const [group,extra] of [[baseWingRoof,0],[extendedWingRoof,extensionBay]]) {
@@ -409,6 +438,7 @@ const plumbing=new T.Group(), kitchen=new T.Group();building.add(plumbing);groun
 const ghostMaterials=new Map(),ghostVisibility=new Map();
 function setGhosted(on){for(const root of [ground,upper,roofs])root.traverse(o=>{if(!o.isMesh)return;if(on){if(!ghostMaterials.has(o)){ghostMaterials.set(o,o.material);ghostVisibility.set(o,o.visible)}let gm=o.material.clone();gm.transparent=true;gm.opacity=.14;gm.wireframe=true;gm.depthWrite=false;o.material=gm;o.visible=true}else if(ghostMaterials.has(o)){o.material.dispose();o.material=ghostMaterials.get(o);o.visible=ghostVisibility.get(o)}});if(!on){ghostMaterials.clear();ghostVisibility.clear()}}
 const pgroups={};for(const k of ['grey','soil','below','storm','vent']){pgroups[k]=new T.Group();plumbing.add(pgroups[k]);}
+const servicePipes = [];
 const pm={grey:mat(0x258ec0),soil:mat(0x925331),below:mat(0x925331),storm:mat(0x39965a),vent:mat(0x9061b4)};
 function pipe(k,points,d){const g=pgroups[k];for(let i=1;i<points.length;i++){let a=new T.Vector3(...points[i-1]),b=new T.Vector3(...points[i]),v=b.clone().sub(a);let m=new T.Mesh(new T.CylinderGeometry(d/2,d/2,v.length(),12),pm[k]);m.position.copy(a.add(b).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());m.userData.inspect={title:k[0].toUpperCase()+k.slice(1)+' pipe',detail:Math.round(d*1000)+' mm diameter · proposed route'};g.add(m);}}
 function chamber(x,z,y=-.45){let base=box(pgroups.below,x-.3,z-.3,y,.6,.6,.45,slab);base.userData.inspect={title:'Drainage chamber',detail:'600 × 600 mm proposed inspection chamber'};box(pgroups.below,x-.34,z-.34,y+.45,.68,.68,.06,pm.below);}
@@ -416,7 +446,24 @@ function chamber(x,z,y=-.45){let base=box(pgroups.below,x-.3,z-.3,y,.6,.6,.45,sl
 
 pipe('grey',[[5.28,.55,.48],[5.28,.22,.48],[6.65,.18,.48],[6.65,-.35,.48]],.05);
 box(pgroups.grey,6.35,.15,-.4,.6,.65,.48,pm.grey);
-pipe('grey',[[6.65,-.35,.48],[6.65,-.42,5.95],[10.55,-.49,5.95],[10.55,-.55,7.1]],.075);
+pipe('grey',[[6.65,-.35,.48],[6.65,-.42,5.95]],.075);
+const kitchenDrainJunction = new T.Group();
+pgroups.grey.add(kitchenDrainJunction);
+const drainConnectorStart = new T.Vector3(6.65,-.42,5.95);
+const drainConnectorEnd = new T.Vector3(10.55,-.49,5.95);
+const drainConnector = new T.Mesh(new T.CylinderGeometry(.0375,.0375,1,12),pm.grey);
+drainConnector.userData.inspect = {title:'Grey pipe',detail:'75 mm diameter · proposed kitchen connection'};
+kitchenDrainJunction.add(drainConnector);
+function fitKitchenDrain(shift) {
+  const endPoint = drainConnectorEnd.clone().add(new T.Vector3(0,0,shift));
+  const direction = endPoint.clone().sub(drainConnectorStart);
+  drainConnector.position.copy(drainConnectorStart).lerp(endPoint,.5);
+  drainConnector.scale.y = direction.length();
+  drainConnector.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize());
+}
+fitKitchenDrain(0);
+const beforeServicePipes = new Set(Object.values(pgroups).flatMap(group=>group.children));
+pipe('grey',[[10.55,-.49,5.95],[10.55,-.55,7.1]],.075);
 const washStart=Z+1.885+.23+2.77+.23;
 for(let i=0;i<4;i++){let z=washStart+.5+i*1.115;let k=i<2?'grey':'soil';pipe(k,[[9.35,.15,z],[10.35,.10,z],[10.35,-.5,z]],i<2?.05:.11);}
 for(let z of [7.15,9.25])for(let x of [7.25,8.35,9.3])pipe('grey',[[x,.55,z],[x,.1,z],[10.55,.04,z],[10.55,-.48,z]],.05);
@@ -427,6 +474,14 @@ pipe('below',[[10.55,-.55,7.1],[10.55,-.62,11],[10.55,-.69,13.35],[11.75,-.73,13
 // Sheet 24 tank parallel to service wing, followed by distribution chamber and dispersal branches.
 box(pgroups.below,11.1,8.0,-1.65,1.65,4.64,1.35,mat(0xb3a28b));box(pgroups.below,11.05,7.95,-.3,1.75,4.74,.12,slab);for(let z of [8.65,10.3,11.9])box(pgroups.below,11.65,z,-.18,.5,.5,.12,pm.below);
 pipe('below',[[11.75,-.76,8],[11.75,-.8,7.65]],.15);pipe('below',[[11.75,-.85,12.64],[11.75,-.9,14.3]],.15);chamber(11.75,14.3,-.9);for(let x of [10.3,11.75,13.2])pipe('below',[[11.75,-.9,14.3],[x,-.95,15.8]],.1);
+for (const group of Object.values(pgroups)) {
+  const serviceGroup = new T.Group();
+  for (const mesh of [...group.children]) {
+    if (!beforeServicePipes.has(mesh)) serviceGroup.add(mesh);
+  }
+  group.add(serviceGroup);
+  servicePipes.push(serviceGroup);
+}
 // Separate stormwater concept; no connection to septic system.
 for(let [x,z] of [[-1.7,.1],[6.2,.1],[9.95,14.4]])pipe('storm',[[x,2.8,z],[x,.05,z],[x+.7,.02,z+.4]],.09);
 const oldRestore=$('restore').onclick,oldInspect=$('inspect').onclick;function plumbingRestore(){land.visible=soilBase.visible=court.visible=true;study.visible=false;$('floor').value='all';syncTabs();$('floor').onchange();}
@@ -440,8 +495,8 @@ function roomTag(g,text,x,z,y=.55){let sp=label(text,x,z,y);g.add(sp);labelItems
 roomTag(extensionGround,'Added bedroom',1.95,end+1.5);
 roomTag(extensionUpper,'Added bedroom',1.95,end+1.5);
 const roomGround17=roomGroup(ground),roomUpper17=roomGroup(upper);
-roomTag(roomGround17,'Lounge',1.4,2.5);roomTag(roomGround17,'Kitchen area',4.7,.9);roomTag(roomGround17,'Veranda',-2.05,2.3);roomTag(roomGround17,'Corridor',4.25,6.2);roomTag(roomGround17,'Staircase',5.35,10.5,2.2);roomTag(roomGround17,'Laundry',8,8);roomTag(roomGround17,'Washrooms',6.95,12.1);
-roomTag(roomUpper17,'First-floor corridor',4.25,6.2);roomTag(roomUpper17,'Washrooms',6.95,12.1);
+roomTag(roomGround17,'Lounge',1.4,2.5);roomTag(roomGround17,'Kitchen area',4.7,.9);roomTag(roomGround17,'Veranda',-2.05,2.3);roomTag(roomGround17,'Corridor',4.25,6.2);roomTag(roomGroup(groundStair),'Staircase',5.35,10.5,2.2);roomTag(roomGroup(groundService),'Laundry',8,8);roomTag(roomGroup(groundService),'Washrooms',6.95,12.1);
+roomTag(roomUpper17,'First-floor corridor',4.25,6.2);roomTag(roomGroup(upperService),'Washrooms',6.95,12.1);
 for(let i=0;i<3;i++){roomTag(roomGround17,'Room '+(i+1),1.95,Z+.23+i*3.115+1.5);roomTag(roomUpper17,'Room '+(i+4),1.95,Z+.23+i*3.115+1.5);}
 const ceramic=mat(0xf4f3ec), basinInside=mat(0xc8d4d5), metal=mat(0x8b969b);
 function ell(g,x,y,z,a,b,c,m){let o=new T.Mesh(new T.SphereGeometry(1,20,12),m);o.scale.set(a,b,c);o.position.set(x,y,z);g.add(o);}
@@ -451,7 +506,7 @@ function shower(g,x,z){box(g,x-.4,z-.4,.025,.8,.8,.065,ceramic);box(g,x-.32,z-.3
 const mirror20=new T.MeshStandardMaterial({color:0xb5c9d0,metalness:.7,roughness:.15});
 function tap20(g,x,z,y){box(g,x-.025,z-.025,y,.05,.05,.23,metal);box(g,x-.025,z-.025,y+.18,.05,.16,.05,metal);}
 function trough20(g,x,z){let m=slab;box(g,x,z,.1,.15,.58,.65,m);box(g,x+2.25,z,.1,.15,.58,.65,m);box(g,x,z,.65,2.4,.58,.1,m);for(let zz of [z,z+.51])box(g,x,zz,.75,2.4,.07,.15,m);for(let xx of [x,x+2.33])box(g,xx,z,.75,.07,.58,.15,m);for(let i=0;i<3;i++)tap20(g,x+.4+i*.8,z+.06,.9);}
-for(const [parent,rgp,up] of [[ground,roomGround17,false],[upper,roomUpper17,true]]){let fg=new T.Group();parent.add(fg);fixtureGroups.push(fg);let start=up?Z+4.885+.23:Z+1.885+.23+2.77+.23;let usable=end-.23-start;let step=up?usable/4:1.115;for(let i=0;i<4;i++){let z=start+(i+.5)*step;roomTag(rgp,(i<2?'Shower '+(i+1):'WC '+(i-1)),8.55,z,.95);if(i<2)shower(fg,9.18,z);else wc(fg,9.15,z);}for(let z of (up?[11.45,11.95]:[13.05,13.65]))basin(fg,6.58,z);box(fg,6.32,up?11.2:12.8,1.15,.035,1.15,.65,mirror20);if(!up){trough20(fg,7.1,6.92);trough20(fg,7.1,8.86);}}
+for(const [parent,rgp,up] of [[groundService,roomGroup(groundService),false],[upperService,roomGroup(upperService),true]]){let fg=new T.Group();parent.add(fg);fixtureGroups.push(fg);let start=up?Z+4.885+.23:Z+1.885+.23+2.77+.23;let usable=end-.23-start;let step=up?usable/4:1.115;for(let i=0;i<4;i++){let z=start+(i+.5)*step;roomTag(rgp,(i<2?'Shower '+(i+1):'WC '+(i-1)),8.55,z,.95);if(i<2)shower(fg,9.18,z);else wc(fg,9.15,z);}for(let z of (up?[11.45,11.95]:[13.05,13.65]))basin(fg,6.58,z);box(fg,6.32,up?11.2:12.8,1.15,.035,1.15,.65,mirror20);if(!up){trough20(fg,7.1,6.92);trough20(fg,7.1,8.86);}}
 $('roomtoggle').setAttribute('aria-pressed','true');$('fixturetoggle').setAttribute('aria-pressed','true');$('roomtoggle').onclick=()=>{let v=!roomGroups[0].visible;roomGroups.forEach(g=>g.visible=v);$('roomtoggle').textContent='Rooms: '+(v?'on':'off');pressed('roomtoggle',v)};$('fixturetoggle').onclick=()=>{let v=!fixtureGroups[0].visible;fixtureGroups.forEach(g=>g.visible=v);$('fixturetoggle').textContent='Fittings: '+(v?'on':'off');pressed('fixturetoggle',v)};
 
 const earlySite = new T.Group();
@@ -633,9 +688,40 @@ box(kitchen,2.9,.24,0,.65,.65,.9,ceramic);box(kitchen,2.95,.84,.25,.55,.025,.42,
 box(kitchen,2.08,.24,0,.68,.66,1.72,ceramic);box(kitchen,2.1,.9,.06,.64,.035,1.12,white);box(kitchen,2.1,.9,1.21,.64,.035,.48,white);box(kitchen,2.18,.94,.8,.035,.035,.25,metal);box(kitchen,2.18,.94,1.28,.035,.035,.22,metal);
 $('kitchen').checked=true;kitchen.visible=true;fixtureGroups.push(kitchen);const prevFit=$('fixturetoggle').onclick;$('fixturetoggle').onclick=()=>{prevFit();$('kitchen').checked=kitchen.visible;};
 let kb=document.createElement('button');kb.id='kitchentoggle';kb.type='button';kb.textContent='Kitchen';kb.setAttribute('aria-pressed','true');kb.onclick=()=>{$('kitchen').checked=!kitchen.visible;$('kitchen').onchange();pressed('kitchentoggle',$('kitchen').checked)};$('fixturetoggle').after(kb);
-const electrical20=[];const em20=mat(0xf4d03f),socket20=mat(0xf5f3e8),switch20=mat(0x55a5d9);function ep20(g,x,z,y,type){let m=type==='light'?em20:type==='switch'?switch20:socket20,o=box(g,x-.06,z-.06,y,.12,.12,.09,m);o.userData.inspect={title:type[0].toUpperCase()+type.slice(1)+' point',detail:'Concept electrical '+type+' location'};if(type==='socket'){for(let a of [-.025,.025])box(g,x+a-.008,z+.061,y+.025,.016,.012,.035,rail);} }
-for(let [parent,up] of [[ground,false],[upper,true]]){let g=new T.Group();parent.add(g);electrical20.push(g);g.visible=false;for(let i=0;i<3;i++){let z=Z+.23+i*3.115;ep20(g,.28,z+.65,.3,'socket');ep20(g,3.65,z+2.35,.3,'socket');ep20(g,3.65,z+.9,1.2,'switch');ep20(g,1.95,z+1.5,2.58,'light');}for(let [x,z] of [[4.2,6.2],[5.3,11],[8.4,12.2]])ep20(g,x,z,2.58,'light');ep20(g,6.35,up?10:7.05,1.2,'switch');if(!up){ep20(g,8,8,2.58,'light');ep20(g,2.3,2.2,2.58,'light');ep20(g,5.65,4.3,1.2,'switch');ep20(g,3.7,.3,1.15,'socket');ep20(g,2.8,.3,.45,'socket');ep20(g,-1.3,3.7,.3,'socket');}}
-let outside20=new T.Group();building.add(outside20);electrical20.push(outside20);outside20.visible=false;for(let [x,z] of [[-1.65,1],[6.15,1],[9.98,8],[9.98,13.5],[4,14.55]])ep20(outside20,x,z,2.4,'light');let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
+const electrical20=[], serviceElectrical=[];const em20=mat(0xf4d03f),socket20=mat(0xf5f3e8),switch20=mat(0x55a5d9);function ep20(g,x,z,y,type){let m=type==='light'?em20:type==='switch'?switch20:socket20,o=box(g,x-.06,z-.06,y,.12,.12,.09,m);o.userData.inspect={title:type[0].toUpperCase()+type.slice(1)+' point',detail:'Concept electrical '+type+' location'};if(type==='socket'){for(let a of [-.025,.025])box(g,x+a-.008,z+.061,y+.025,.016,.012,.035,rail);} }
+for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upperService,true]]) {
+  const g = new T.Group(), service = new T.Group();
+  parent.add(g);
+  serviceParent.add(service);
+  electrical20.push(g);
+  serviceElectrical.push(service);
+  g.visible = service.visible = false;
+  for (let i=0;i<3;i++) {
+    const z = Z+.23+i*3.115;
+    ep20(g,.28,z+.65,.3,'socket');
+    ep20(g,3.65,z+2.35,.3,'socket');
+    ep20(g,3.65,z+.9,1.2,'switch');
+    ep20(g,1.95,z+1.5,2.58,'light');
+  }
+  ep20(g,4.2,6.2,2.58,'light');
+  ep20(up?upperStair:groundStair,5.3,11,2.58,'light');
+  ep20(service,8.4,12.2,2.58,'light');
+  ep20(service,6.35,up?10:7.05,1.2,'switch');
+  if (!up) {
+    ep20(service,8,8,2.58,'light');
+    ep20(g,2.3,2.2,2.58,'light');
+    ep20(g,5.65,4.3,1.2,'switch');
+    ep20(g,3.7,.3,1.15,'socket');
+    ep20(g,2.8,.3,.45,'socket');
+    ep20(g,-1.3,3.7,.3,'socket');
+  }
+}
+const stairLights = [groundStair.children.at(-1),upperStair.children.at(-1)];
+for (const light of stairLights) light.visible = false;
+let outside20=new T.Group();building.add(outside20);electrical20.push(outside20);outside20.visible=false;for(let [x,z] of [[-1.65,1],[6.15,1],[4,14.55]])ep20(outside20,x,z,2.4,'light');
+const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
+for (const z of [8,13.5]) ep20(outsideServiceLights,9.98,z,2.4,'light');
+outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
 let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: yellow lights · blue switches · white sockets';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
@@ -673,7 +759,7 @@ function wire(group, points) {
     group.add(mesh);
   }
 }
-for (const group of electrical20.slice(0,2)) {
+for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
   const points = group.children.filter(mesh=>mesh.userData.inspect);
   const lights = points.filter(mesh=>mesh.material===em20);
   for (const point of points.filter(mesh=>mesh.material!==em20)) {
@@ -688,7 +774,6 @@ const extensionGroups = [extensionGround,extensionUpper,extendedWingRoof,longerS
 const extensionClip = new T.Plane();
 const clippedMaterials = new Map();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let extensionShift = 0;
 let extensionMotion = null;
 let revealDistance = null;
 
@@ -696,16 +781,17 @@ function moveHostel(shift) {
   extensionShift = shift;
   const [x,z] = sitePoint(hostelSite.along+planCenter.x,hostelSite.inward+planCenter.z+shift);
   pivot.position.set(x,0,z);
+  for (const group of [groundService,upperService,serviceRoof,groundStair,upperStair]) group.position.z = shift;
+  for (const group of servicePipes) group.position.z = shift;
+  fitKitchenDrain(shift);
+  fitStairOpening(shift,end+(extensionActive?(revealDistance ?? extensionBay):0));
 }
 
 function showExtensionLayout(active) {
   extensionActive = active;
   for (const group of extensionGroups) group.visible = active;
   baselineGround.visible = baselineUpper.visible = baseWingRoof.visible = structure.visible = !active;
-  const shift = active?extensionBay:0;
-  groundStair.position.z = upperStair.position.z = shift;
-  const stairLabel = roomGround17.children.find(sprite=>sprite.userData.inspect?.title==='Staircase');
-  if (stairLabel) stairLabel.position.z = 10.5+shift;
+  fitStairOpening(extensionShift,end+(active?extensionBay:0));
 }
 
 function finishExtensionMotion() {
@@ -744,10 +830,12 @@ function updateExtension(dt) {
   const reveal = Math.min((motion.elapsed-1.55)/.6,1);
   if (motion.active && reveal < 1) {
     revealDistance = extensionBay*(1-Math.pow(1-reveal,2));
+    fitStairOpening(extensionShift,end+revealDistance);
     return;
   }
   if (!motion.active) rebuildCourt();
   finishExtensionMotion();
+  fitStairOpening(extensionShift,end+(extensionActive?extensionBay:0));
 }
 
 function renderExtensionFrame() {
@@ -829,6 +917,8 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   $('plmode').value = pipesOn?'all':'off';
   $('plmode').onchange();
   electrical20.forEach((group,index)=>{group.visible=wiringOn && (index<2 || allFloors);});
+  for (const group of [...serviceElectrical,...stairLights]) group.visible = wiringOn;
+  outsideServiceLights.visible = wiringOn && allFloors;
   if (xray!==xrayActive) {
     for (const [mesh,original] of originalMaterials) {
       mesh.material = xray?xrayMaterials.get(original):original;
