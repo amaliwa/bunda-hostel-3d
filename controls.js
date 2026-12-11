@@ -26,6 +26,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   dockUI.innerHTML = `
     <button type="button" class="viewer-grip" aria-label="Collapse controls" aria-expanded="true" aria-controls="viewer-content"></button>
     <div id="viewer-content" class="viewer-dock-content">
+      <div class="viewer-dock-inner">
       <div class="viewer-tabs" role="group" aria-label="Control category">
         ${tabNames.map(([id,glyph,title])=>`<button type="button" data-tab="${id}" aria-controls="viewer-${id}" aria-pressed="false">${icon(glyph)} ${title}</button>`).join('')}
       </div>
@@ -43,6 +44,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
         <div class="viewer-readout"><label for="viewer-time">Time of day</label><output id="viewer-clock" for="viewer-time"></output></div>
         <input id="viewer-time" type="range" min="6" max="18" step=".25" value="12">
         <p id="viewer-solar"></p>
+      </div>
       </div>
     </div>`;
   container.append(header,dockUI);
@@ -91,6 +93,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const grip = dockUI.querySelector('.viewer-grip');
   function collapseDock(collapsed) {
     dockUI.dataset.collapsed = String(collapsed);
+    $('viewer-content').inert = collapsed;
     grip.setAttribute('aria-expanded',String(!collapsed));
     grip.setAttribute('aria-label',collapsed?'Expand controls':'Collapse controls');
   }
