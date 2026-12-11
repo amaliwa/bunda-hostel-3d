@@ -32,6 +32,10 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
       </div>
       <div id="viewer-building" data-pane="building">
         <div class="viewer-strip" role="group" aria-label="Structure">${pills(scopes,'scope')}</div>
+        <div class="viewer-strip" id="viewer-extension-row">
+          <button type="button" id="viewer-extension" aria-pressed="false">Extension option</button>
+        </div>
+        <p id="viewer-extension-note" hidden>Concept · One extra bedroom per floor and a shifted stair</p>
         <div class="viewer-strip viewer-floors" role="group" aria-label="Hostel floor" hidden>${pills(floors,'floor')}</div>
         <div class="viewer-cards">${card('walls','Walls')}${card('roof','Roof')}${card('appliances','Appliances')}</div>
       </div>
@@ -54,6 +58,7 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   const buildingLayers = new Map();
   const systems = {plumbing:false,electrical:false};
   let scope = 'site', floor = 'all';
+  let extension = false;
   let month = 'Dec';
 
   function currentLayers() {
@@ -63,11 +68,18 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
   }
   function syncLayers(focus=false) {
     const layers = currentLayers();
-    const {xray,enabled} = setView({scope,floor,layers:{...layers,...systems},focus});
+    const {xray,enabled} = setView({scope,floor,layers:{...layers,...systems},focus,extension});
     $('viewer-xray').hidden = !xray;
+    $('viewer-extension-row').hidden = scope!=='site' && scope!=='hostel';
+    $('viewer-extension').setAttribute('aria-pressed',String(extension));
+    $('viewer-extension-note').hidden = !extension || $('viewer-extension-row').hidden;
     dockUI.querySelector('.viewer-floors').hidden = scope!=='hostel';
     dockUI.querySelectorAll('[data-scope]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.scope===scope)));
-    dockUI.querySelectorAll('[data-floor]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.floor===floor)));
+    dockUI.querySelectorAll('[data-floor]').forEach(button=>{
+      button.disabled = extension && button.dataset.floor==='foundation';
+      button.setAttribute('aria-pressed',String(button.dataset.floor===floor));
+      if (button.dataset.floor==='foundation') button.title = extension?'Foundation is available in the current layout':'';
+    });
     dockUI.querySelectorAll('[data-layer]').forEach(button=>{
       const key = button.dataset.layer;
       button.disabled = !enabled.includes(key);
@@ -129,12 +141,18 @@ export function mountViewerControls(container, {setView, setSunlight, resetScene
       syncLayers();
     }
     if (solarMonth) {month=solarMonth;syncSunlight();}
+    if (button.id==='viewer-extension') {
+      extension = !extension;
+      if (extension && floor==='foundation') floor = 'all';
+      syncLayers(true);
+    }
   });
   timeScrubber.addEventListener('input',syncSunlight);
   $('dock-reset').onclick = () => {
     resetScene();
     scope = 'site';
     floor = 'all';
+    extension = false;
     buildingLayers.clear();
     Object.assign(systems,{plumbing:false,electrical:false});
     month = 'Dec';

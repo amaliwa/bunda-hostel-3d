@@ -1,4 +1,4 @@
-import { mountViewerControls } from './controls.js?v=pit-latrine-b';
+import { mountViewerControls } from './controls.js?v=extension-option';
 import * as T from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const scene=new T.Scene();scene.background=new T.Color(0xdce4e8);const camera=new T.PerspectiveCamera(60,innerWidth/innerHeight,.05,250);const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.getElementById('viewer-viewport').append(renderer.domElement);const orbit=new OrbitControls(camera,renderer.domElement);camera.position.set(45,42,53);orbit.target.set(-20,0,14);orbit.update();const ambient=new T.HemisphereLight(0xffffff,0x8d765b,2);scene.add(ambient);const sun=new T.DirectionalLight(0xfff0d7,2);sun.position.set(-20,50,10);scene.add(sun);
 const mat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.85});const white=mat(0xe9e5db),slab=mat(0xc4c2ba),roofmat=mat(0x823d36),grass=mat(0x9ca875),earth=mat(0xb59a76),pave=mat(0xc4a477),fence=mat(0xa39b8e),bed=mat(0xb7c9c5),wood=mat(0x8c6b4d),glass=mat(0x58777e);function box(g,x,z,y,w,d,h,m=white){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x+w/2,y+h/2,z+d/2);g.add(o);return o}function line(g,a,b,h,m,y=0,t=.23){let dx=b[0]-a[0],dz=b[1]-a[1],o=box(g,0,0,y,Math.hypot(dx,dz),t,h,m);o.position.x=(a[0]+b[0])/2;o.position.z=(a[1]+b[1])/2;o.rotation.y=-Math.atan2(dz,dx);return o}const pts=[[0,0],[-6.00084,42.00351],[-47.00281,7.00170],[-36.00088,-9.00123]];let shape=new T.Shape();pts.forEach((p,i)=>i?shape.lineTo(p[0],-p[1]):shape.moveTo(p[0],-p[1]));shape.closePath();let land=new T.Mesh(new T.ShapeGeometry(shape),grass);land.rotation.x=-Math.PI/2;land.position.y=-.025;scene.add(land);const soilBase=box(scene,-75,-30,-.23,100,100,.2,earth);// Corner B is the south-eastern (bottom-right on survey) vertex.
@@ -117,7 +117,7 @@ function rebuildCourt() {
 
   // The forecourt is rectangular in survey coordinates. A straight gate throat
   // joins one edge, so the entire sand surface has a single continuous outline.
-  const apron = {left:10.8,right:22.563,near:.55,far:16.56};
+  const apron = {left:10.8,right:22.563,near:.55,far:16.56+(extensionActive?extensionBay:0)};
   const toSite = ([x,z]) => [
     (x-D[0])*v[0]+(z-D[1])*v[1],
     -(x-D[0])*v[1]+(z-D[1])*v[0],
@@ -147,6 +147,7 @@ function rebuildCourt() {
     plotRectangle(localToPlot,0,4.77,6.075,9.69),
     plotRectangle(localToPlot,6.075,6.655,3.848,7.805),
   ];
+  if (extensionActive) turfCuts.push(plotRectangle(localToPlot,0,end,6.075,extensionBay));
   let turf = [pts];
   for (const cut of turfCuts) turf=turf.flatMap(piece=>subtractSiteCut(piece,cut));
   const turfShapes = turf.map(piece=>{
@@ -162,21 +163,28 @@ function rebuildCourt() {
 }
 const building=new T.Group();building.position.set(-18,0,12);scene.add(building);const ground=new T.Group(),upper=new T.Group(),roofs=new T.Group();building.add(ground,upper,roofs);upper.position.y=3.2;
 // Plan axes follow PDF page 11: lounge above bedroom wing, service wing on right.
-const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const wallDetails=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if(g===ground&&h===2.7&&base===0){wallDetails.push(box(g,x,z,2.7,w,d,.2,mortar));}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);wallDetails.push(box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6))}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
+const masonry=new T.MeshStandardMaterial({color:0x96958d,roughness:1});const mortar=mat(0xc4bdb0);const timber=mat(0xb28a59);const blockGroups=[],finishGroups=[],frameGroups=[],sheetGroups=[];const wallDetails=[];const blockGeo=new T.BoxGeometry(1,1,1);function wall(g,x,z,w,d,h=2.7,base=0){const along=w>=d,L=along?w:d,th=along?d:w;const raw=new T.Group(),finish=new T.Group();g.add(raw,finish);raw.position.y=finish.position.y=base;blockGroups.push(raw);finishGroups.push(finish);box(raw,x+.002,z+.002,0,Math.max(.001,w-.004),Math.max(.001,d-.004),h,mortar);box(finish,x,z,0,w,d,h,white);let pieces=[];for(let row=0;row<14;row++){let y=row*.2,hh=Math.min(.19,h-y);if(hh<=0)continue;for(let k=-(row%2)*.2;k<L;k+=.4){let a=Math.max(0,k),b=Math.min(L,k+.39);if(b-a>.012)pieces.push([a,b,y,hh]);}}const inst=new T.InstancedMesh(blockGeo,masonry,pieces.length);let obj=new T.Object3D();pieces.forEach(([a,b,y,hh],i)=>{obj.position.set(x+(along?(a+b)/2:w/2),y+hh/2,z+(along?d/2:(a+b)/2));obj.scale.set(along?b-a:th+.012,hh,along?th+.012:b-a);obj.updateMatrix();inst.setMatrixAt(i,obj.matrix);inst.setColorAt(i,new T.Color().setScalar(.86+((i*37)%19)/100));});raw.add(inst);if((g===ground||g.parent===ground)&&h===2.7&&base===0){wallDetails.push(box(g,x,z,2.7,w,d,.2,mortar));}finish.visible=false;}function seg(g,x,z,len,along,opening,ow=.9){let t=.23;if(opening===undefined){wall(g,x,z,along?len:t,along?t:len);return}if(opening>0)wall(g,x,z,along?opening:t,along?t:opening);let rem=len-opening-ow;if(rem>0)wall(g,x+(along?opening+ow:0),z+(along?0:opening+ow),along?rem:t,along?t:rem);wallDetails.push(box(g,x+(along?opening:0),z+(along?0:opening),2.1,along?ow:t,along?t:ow,.6))}// Coordinates in metres: traced from sheets 11 and 13, bedroom wing origin (0,4.77).
 const Z=4.77, end=Z+9.69, sx=4.845, sz=Z+3.5, run=17*.28, sw=1, rise=3.2/18;
 function openingWall(g,x,z,len,along,holes=[],th=.23){let cursor=0;for(const [a,b,lo,hi] of holes.sort((a,b)=>a[0]-b[0])){if(a>cursor)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?a-cursor:th,along?th:a-cursor);if(lo>0)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,lo,0);if(hi<2.7){let lh=Math.min(.2,2.7-hi);wallDetails.push(box(g,x+(along?a:0),z+(along?0:a),hi,along?b-a:th,along?th:b-a,lh,slab));if(hi+lh<2.7)wall(g,x+(along?a:0),z+(along?0:a),along?b-a:th,along?th:b-a,2.7-hi-lh,hi+lh);}cursor=b;}if(cursor<len)wall(g,x+(along?cursor:0),z+(along?0:cursor),along?len-cursor:th,along?th:len-cursor);}
 function door(g,x,z,along,w=.9){}
 function windowWall(g,x,z,len,along,holes){openingWall(g,x,z,len,along,holes);}
-function plan(g,isUpper){let service=Z+(isUpper?4.885:1.885);let floor=(x,z,w,d)=>box(g,x,z,isUpper?-.15:-.08,w,d,isUpper?.15:.1,slab);if(isUpper){floor(0,Z,sx,9.69);floor(sx,Z,6.075-sx,sz-Z);floor(sx+sw,sz,6.075-sx-sw,run);floor(sx,sz+run,6.075-sx,end-sz-run);}else floor(0,Z,6.075,9.69);floor(6.075,service,3.848,end-service);
-windowWall(g,0,Z,9.69,false,[[1.228,2.228,1.1,2.1],[4.343,5.343,1.1,2.1],[7.458,8.458,1.1,2.1]]);
+function plan(g,isUpper,extra=0){const wingEnd=end+extra,stairStart=sz+extra,wingLength=wingEnd-Z;let service=Z+(isUpper?4.885:1.885);let floor=(x,z,w,d)=>box(g,x,z,isUpper?-.15:-.08,w,d,isUpper?.15:.1,slab);if(isUpper){floor(0,Z,sx,wingLength);floor(sx,Z,6.075-sx,stairStart-Z);floor(sx+sw,stairStart,6.075-sx-sw,run);floor(sx,stairStart+run,6.075-sx,wingEnd-stairStart-run);}else floor(0,Z,6.075,wingLength);floor(6.075,service,3.848,end-service);
+const windows = [[1.228,2.228,1.1,2.1],[4.343,5.343,1.1,2.1],[7.458,8.458,1.1,2.1]];
+if (extra) windows.push([10.573,11.573,1.1,2.1]);
+windowWall(g,0,Z,wingLength,false,windows);
 if(isUpper)wall(g,0,Z,6.075,.23);else wall(g,0,Z,3.845,.23);
-windowWall(g,0,end-.23,9.923,true,[[4.345,5.345,1.1,2.1]]);
+if (extra) {
+  windowWall(g,0,wingEnd-.23,6.075,true,[[4.345,5.345,1.1,2.1]]);
+  wall(g,6.075,end-.23,3.848,.23);
+  wall(g,5.845,end,.23,extra);
+} else windowWall(g,0,end-.23,9.923,true,[[4.345,5.345,1.1,2.1]]);
 windowWall(g,6.075,Z,service-Z,false,isUpper?[[3.636,4.636,1.1,2.1]]:[]);
 if(isUpper)wall(g,6.075,service,3.848,.23);else openingWall(g,6.075,service,3.848,true,[[1.368,2.868,.6,2.1]]);
 let wh=[];if(isUpper){for(let i=0;i<4;i++){let q=end-service-4.573+.43+i*1.115;wh.push([q,q+.6,1.5,2.1]);}}else{wh.push([1.05,1.95,0,2.1]);let start=service+.23+2.77+.23;for(let i=0;i<4;i++){let q=start-service+i*1.115+.2;wh.push([q,q+.6,1.5,2.1]);}}openingWall(g,9.693,service,end-service,false,wh);
-for(let i=0;i<3;i++){let z=Z+.23+i*3.115;if(i<2)wall(g,.23,z+3,3.5,.115);openingWall(g,3.73,z,3,false,[[1.05,1.95,0,2.1]],.115);door(g,2.83,z+1.05,true);}
+const roomCount=extra?4:3;
+for(let i=0;i<roomCount;i++){let z=Z+.23+i*3.115;if(i<roomCount-1)wall(g,.23,z+3,3.5,.115);openingWall(g,3.73,z,3,false,[[1.05,1.95,0,2.1]],.115);door(g,2.83,z+1.05,true);}
 // Ground sheet 11: laundry is sole internal access to washrooms.
-if(isUpper){openingWall(g,6.075,service,end-service,false,[[end-service-1.13,end-service-.23,0,2.1]]);let wash=service+.23,usable=end-.23-wash;for(let i=1;i<4;i++)wall(g,7.575,wash+i*usable/4,2.118,.115);}else{
+if(isUpper){openingWall(g,6.075,service,end-service,false,[extra?[.30,1.20,0,2.1]:[end-service-1.13,end-service-.23,0,2.1]]);let wash=service+.23,usable=end-.23-wash;for(let i=1;i<4;i++)wall(g,7.575,wash+i*usable/4,2.118,.115);}else{
 openingWall(g,6.075,service,end-service,false,[[.23,1.13,0,2.1]]);
 const split=service+.23+2.77, wash=split+.23, cx=6.305+1.27;
 openingWall(g,6.305,split,3.388,true,[[0,.9,0,2.1]]);
@@ -186,7 +194,18 @@ for(let i=0;i<4;i++){let zz=wash+i*1.115;wall(g,cx,zz,.115,.1);box(g,cx,zz+.1,2.
 }
 
 }
-plan(ground,false);plan(upper,true);
+const extensionBay = 3.115;
+let extensionActive = false;
+const baselineGround = new T.Group(), baselineUpper = new T.Group();
+const extensionGround = new T.Group(), extensionUpper = new T.Group();
+ground.add(baselineGround,extensionGround);
+upper.add(baselineUpper,extensionUpper);
+plan(baselineGround,false);
+plan(baselineUpper,true);
+plan(extensionGround,false,extensionBay);
+plan(extensionUpper,true,extensionBay);
+box(extensionGround,0,end,-hostelLift,6.075,extensionBay,hostelLift-.08,slab);
+extensionGround.visible = extensionUpper.visible = false;
 // Lounge and veranda: sheet 11, 7.155 x 4.54 clear lounge.
 const loungeFrontX = -1.537;
 const loungeDoorStart = .23;
@@ -231,11 +250,37 @@ for (const side of [1,-1]) {
   box(hinge,-.031,edge+.10,.40,.012,entranceLeafWidth-.20,1.32,glass);
 }
 // Stair rises toward rear landing; 18 risers, 17 goings. 3.2 m provisional rise reconciles slab level.
-for(let i=0;i<17;i++)box(ground,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab);
+const groundStair = new T.Group(), upperStair = new T.Group();
+ground.add(groundStair);
+upper.add(upperStair);
+for(let i=0;i<17;i++)box(groundStair,sx,sz+i*.28,Math.max(0,(i+1)*rise-.23),sw,.28,Math.min(.23,(i+1)*rise),slab);
 const rail=mat(0x555e60);function rod(g,a,b,r=.025){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),8),rail);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());g.add(m);}
-rod(ground,[sx, rise+.95,sz],[sx,3.2+.95,sz+run]);for(let i=0;i<=17;i+=2)rod(ground,[sx,(i+1)*rise,sz+i*.28],[sx,(i+1)*rise+.95,sz+i*.28]);rod(upper,[sx,1,sz],[sx,1,sz+run]);for(let i=0;i<=8;i++)rod(upper,[sx,0,sz+i*run/8],[sx,1,sz+i*run/8]);rod(upper,[sx,1,sz],[sx+sw,1,sz]);
-const structure=new T.Group();ground.add(structure);for(const [a,b] of [[[0,Z],[6.075,Z]],[[6.075,Z],[6.075,Z+4.885]],[[6.075,Z+4.885],[9.923,Z+4.885]],[[9.923,Z+4.885],[9.923,end]],[[9.923,end],[0,end]],[[0,end],[0,Z]]])line(structure,a,b,.15,slab,2.9,.23);
-function beam(g,a,b,width=.075,depth=.15){let v=new T.Vector3(...a),q=new T.Vector3(...b),delta=q.clone().sub(v);let mesh=new T.Mesh(new T.BoxGeometry(width,delta.length(),depth),timber);mesh.position.copy(v.add(q).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());g.add(mesh)}function roofAssembly(x,z,w,d,y,rise){let frame=new T.Group(),sheet=new T.Group();roofs.add(frame,sheet);frameGroups.push(frame);sheetGroups.push(sheet);const n=Math.ceil(d/.7);for(let i=0;i<=n;i++){let zz=z+d*i/n;beam(frame,[x,y,zz],[x+w/2,y+rise,zz]);beam(frame,[x+w/2,y+rise,zz],[x+w,y,zz]);beam(frame,[x,y,zz],[x+w,y,zz],.075,.1);beam(frame,[x+w/2,y,zz],[x+w/2,y+rise,zz],.05,.075);}for(let side=0;side<2;side++){let start=side?x+w/2:x,sign=side?-1:1;for(let j=0;j<=4;j++){let xx=start+w/2*j/4,yy=y+(side?rise*(1-j/4):rise*j/4);beam(frame,[xx,yy,z],[xx,yy,z+d],.05,.075);}let slope=Math.hypot(w/2,rise);let panel=new T.Mesh(new T.BoxGeometry(slope,.035,d),roofmat);panel.position.set(start+w/4,y+rise/2+.08,z+d/2);panel.rotation.z=sign*Math.atan2(rise,w/2);sheet.add(panel);for(let k=0;k<=Math.ceil(d/.18);k++){let zz=z+Math.min(d,k*.18);let rib=new T.Mesh(new T.BoxGeometry(slope,.035,.035),roofmat);rib.position.set(start+w/4,y+rise/2+.105,zz);rib.rotation.z=panel.rotation.z;sheet.add(rib);}}}roofAssembly(-1.65,-.1,7.85,4.98,2.9,.45);roofAssembly(-.1,4.67,6.28,9.9,6,.55);roofAssembly(6.075,9.55,3.95,5.02,6,.35);for(let [a,b] of [[[0,4.77],[6.075,4.77]],[[6.075,4.77],[6.075,9.655]],[[6.075,9.655],[9.923,9.655]],[[9.923,9.655],[9.923,14.46]],[[9.923,14.46],[0,14.46]],[[0,14.46],[0,4.77]]])line(roofs,a,b,.99,slab,6);
+rod(groundStair,[sx, rise+.95,sz],[sx,3.2+.95,sz+run]);for(let i=0;i<=17;i+=2)rod(groundStair,[sx,(i+1)*rise,sz+i*.28],[sx,(i+1)*rise+.95,sz+i*.28]);rod(upperStair,[sx,1,sz],[sx,1,sz+run]);for(let i=0;i<=8;i++)rod(upperStair,[sx,0,sz+i*run/8],[sx,1,sz+i*run/8]);rod(upperStair,[sx,1,sz],[sx+sw,1,sz]);
+const structure = new T.Group(), longerStructure = new T.Group();
+ground.add(structure,longerStructure);
+function wingOutline(extra=0) {
+  const rear = end+extra;
+  const points = [[0,Z],[6.075,Z],[6.075,Z+4.885],[9.923,Z+4.885],[9.923,end]];
+  if (extra) points.push([6.075,end],[6.075,rear]);
+  points.push([0,rear],[0,Z]);
+  return points;
+}
+for (const [group,extra] of [[structure,0],[longerStructure,extensionBay]]) {
+  const outline = wingOutline(extra);
+  for (let i=1;i<outline.length;i++) line(group,outline[i-1],outline[i],.15,slab,2.9,.23);
+}
+longerStructure.visible = false;
+function beam(g,a,b,width=.075,depth=.15){let v=new T.Vector3(...a),q=new T.Vector3(...b),delta=q.clone().sub(v);let mesh=new T.Mesh(new T.BoxGeometry(width,delta.length(),depth),timber);mesh.position.copy(v.add(q).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());g.add(mesh)}function roofAssembly(x,z,w,d,y,rise,parent=roofs){let frame=new T.Group(),sheet=new T.Group();parent.add(frame,sheet);frameGroups.push(frame);sheetGroups.push(sheet);const n=Math.ceil(d/.7);for(let i=0;i<=n;i++){let zz=z+d*i/n;beam(frame,[x,y,zz],[x+w/2,y+rise,zz]);beam(frame,[x+w/2,y+rise,zz],[x+w,y,zz]);beam(frame,[x,y,zz],[x+w,y,zz],.075,.1);beam(frame,[x+w/2,y,zz],[x+w/2,y+rise,zz],.05,.075);}for(let side=0;side<2;side++){let start=side?x+w/2:x,sign=side?-1:1;for(let j=0;j<=4;j++){let xx=start+w/2*j/4,yy=y+(side?rise*(1-j/4):rise*j/4);beam(frame,[xx,yy,z],[xx,yy,z+d],.05,.075);}let slope=Math.hypot(w/2,rise);let panel=new T.Mesh(new T.BoxGeometry(slope,.035,d),roofmat);panel.position.set(start+w/4,y+rise/2+.08,z+d/2);panel.rotation.z=sign*Math.atan2(rise,w/2);sheet.add(panel);for(let k=0;k<=Math.ceil(d/.18);k++){let zz=z+Math.min(d,k*.18);let rib=new T.Mesh(new T.BoxGeometry(slope,.035,.035),roofmat);rib.position.set(start+w/4,y+rise/2+.105,zz);rib.rotation.z=panel.rotation.z;sheet.add(rib);}}}
+roofAssembly(-1.65,-.1,7.85,4.98,2.9,.45);
+roofAssembly(6.075,9.55,3.95,5.02,6,.35);
+const baseWingRoof = new T.Group(), extendedWingRoof = new T.Group();
+roofs.add(baseWingRoof,extendedWingRoof);
+for (const [group,extra] of [[baseWingRoof,0],[extendedWingRoof,extensionBay]]) {
+  roofAssembly(-.1,4.67,6.28,9.9+extra,6,.55,group);
+  const outline = wingOutline(extra);
+  for (let i=1;i<outline.length;i++) line(group,outline[i-1],outline[i],.99,slab,6);
+}
+extendedWingRoof.visible = false;
 // Site context: schematic only, derived from rotated satellite screenshot.
 const context=new T.Group();scene.add(context);const asphalt=mat(0x676b6b),dirt=mat(0x967752);
 box(context,-105,-110,-.28,210,220,.04,earth);
@@ -392,6 +437,8 @@ $('plview').onclick=()=>{study.visible=false;setGhosted(true);if($('plmode').val
 const roomGroups=[],fixtureGroups=[];
 function roomGroup(parent){let g=new T.Group();parent.add(g);roomGroups.push(g);return g;}
 function roomTag(g,text,x,z,y=.55){let sp=label(text,x,z,y);g.add(sp);labelItems[labelItems.length-1].room=true;}
+roomTag(extensionGround,'Added bedroom',1.95,end+1.5);
+roomTag(extensionUpper,'Added bedroom',1.95,end+1.5);
 const roomGround17=roomGroup(ground),roomUpper17=roomGroup(upper);
 roomTag(roomGround17,'Lounge',1.4,2.5);roomTag(roomGround17,'Kitchen area',4.7,.9);roomTag(roomGround17,'Veranda',-2.05,2.3);roomTag(roomGround17,'Corridor',4.25,6.2);roomTag(roomGround17,'Staircase',5.35,10.5,2.2);roomTag(roomGround17,'Laundry',8,8);roomTag(roomGround17,'Washrooms',6.95,12.1);
 roomTag(roomUpper17,'First-floor corridor',4.25,6.2);roomTag(roomUpper17,'Washrooms',6.95,12.1);
@@ -637,7 +684,21 @@ for (const group of electrical20.slice(0,2)) {
 }
 
 let xrayActive = false;
-function setViewerView({scope,floor,layers,focus}) {
+function selectExtension(active) {
+  if (extensionActive===active) return;
+  extensionActive = active;
+  const shift = active?extensionBay:0;
+  const [x,z] = sitePoint(hostelSite.along+planCenter.x,hostelSite.inward+planCenter.z+shift);
+  pivot.position.set(x,0,z);
+  extensionGround.visible = extensionUpper.visible = extendedWingRoof.visible = longerStructure.visible = active;
+  baselineGround.visible = baselineUpper.visible = baseWingRoof.visible = structure.visible = !active;
+  groundStair.position.z = upperStair.position.z = shift;
+  const stairLabel = roomGround17.children.find(sprite=>sprite.userData.inspect?.title==='Staircase');
+  if (stairLabel) stairLabel.position.z = 10.5+shift;
+  rebuildCourt();
+}
+function setViewerView({scope,floor,layers,focus,extension}) {
+  selectExtension(extension);
   const site = scope==='site';
   const hostel = site || scope==='hostel';
   const allFloors = site || floor==='all';
@@ -696,7 +757,7 @@ function setViewerView({scope,floor,layers,focus}) {
     else {
       const [gateX,gateZ] = P(L/2,W/2);
       const target = scope==='hostel'
-        ? building.localToWorld(new T.Vector3(3.7,floor==='first'?3.2:0,7.23))
+        ? building.localToWorld(new T.Vector3(3.7,floor==='first'?3.2:0,7.23+(extensionActive?extensionBay/2:0)))
         : tankScope?new T.Vector3((tx+bx+dryingX)/3,2.5,(tz+bz+dryingZ)/3)
           : latrineScope?new T.Vector3(latrineX,1.15,latrineZ):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
