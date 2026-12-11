@@ -391,15 +391,17 @@ const tank = new T.Mesh(new T.CylinderGeometry(1,1,1.65,32),mat(0x303f38));
 tank.position.set(waterAlong,5.925,tankInward);
 futureWater.add(tank,label('Future water tank',waterAlong,tankInward,7));
 
-const borehole = new T.Group();
-borehole.position.set(waterAlong,0,boreholeInward);
+// Keep the wellhead in the site scene independently of the future tank.
+const borehole = alignedServiceGroup();
+borehole.position.set(bx,0,bz);
 borehole.userData.inspect = {title:'Chitsime borehole',detail:'Provisional borehole beside the future water tank'};
-futureWater.add(borehole);
 box(borehole,-.6,-.55,0,1.2,1.1,.16,slab);
-const boreholeHead = new T.Mesh(new T.CylinderGeometry(.16,.16,.16,16),metal);
-boreholeHead.position.y = .23;
-borehole.add(boreholeHead);
-box(borehole,-.08,-.08,.24,.16,.16,.87,metal);
+const wellCollar = new T.Mesh(new T.CylinderGeometry(.35,.35,.18,24),slab);
+wellCollar.position.y = .25;
+const wellCap = new T.Mesh(new T.CylinderGeometry(.25,.25,.025,24),mat(0x293732));
+wellCap.position.y = .35;
+borehole.add(wellCollar,wellCap);
+box(borehole,-.08,-.08,.34,.16,.16,.77,metal);
 line(borehole,[0,0],[.44,0],.07,metal,1.04,.07);
 line(borehole,[0,0],[-.39,0],.065,metal,.84,.065);
 borehole.add(label('Chitsime borehole',0,0,1.45));
