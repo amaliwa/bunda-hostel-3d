@@ -1066,7 +1066,7 @@ let outside20=new T.Group();building.add(outside20);electrical20.push(outside20)
 const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
 for (const z of [8,13.5]) ep20(outsideServiceLights,9.98,z,2.4,'light');
 outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
-let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: yellow lights · blue switches · white sockets';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
+let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: white PVC conduit · yellow lights · blue switches · white sockets';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
 const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectEstimate{border-top:1px solid #ffffff30;margin-top:8px;padding-top:8px}#inspectEstimate strong{display:block;color:#a7e0c5}#inspectEstimate small{color:#d0ded4}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
@@ -1235,12 +1235,12 @@ for (const mesh of [...wallMeshes,...roofMeshes]) {
 }
 
 // Diagrammatic electrical runs connect the existing points on each floor.
-const wiringMaterial = mat(0xe8ae48);
+const pvcConduitMaterial = mat(0xf2f2ee);
 function wire(group, points) {
   for (let i=1;i<points.length;i++) {
     const start = points[i-1], end = points[i], delta = end.clone().sub(start);
     if (delta.lengthSq()<1e-6) continue;
-    const mesh = new T.Mesh(new T.CylinderGeometry(.018,.018,delta.length(),6),wiringMaterial);
+    const mesh = new T.Mesh(new T.CylinderGeometry(.018,.018,delta.length(),6),pvcConduitMaterial);
     mesh.position.copy(start).lerp(end,.5);
     mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
     group.add(mesh);
