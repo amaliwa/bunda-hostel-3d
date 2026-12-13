@@ -1118,7 +1118,7 @@ let outside20=new T.Group();building.add(outside20);electrical20.push(outside20)
 const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
 for (const z of [8,13.5]) ep20(outsideServiceLights,9.98,z,2.4,'light');
 outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
-let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: concealed white PVC wall branches · round white bulb holders · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
+let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: white PVC in open wall chases · round white bulb holders · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
 const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectEstimate{border-top:1px solid #ffffff30;margin-top:8px;padding-top:8px}#inspectEstimate strong{display:block;color:#a7e0c5}#inspectEstimate small{color:#d0ded4}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
@@ -1288,28 +1288,42 @@ for (const mesh of [...wallMeshes,...roofMeshes]) {
 
 // Diagrammatic electrical runs connect the existing points on each floor.
 const pvcConduitMaterial = mat(0xf2f2ee);
-function wire(group, points) {
+const chaseEdge = new T.MeshStandardMaterial({color:0x857c6d,roughness:1,side:T.DoubleSide});
+const chaseBed = new T.MeshStandardMaterial({color:0x514a40,roughness:1,side:T.DoubleSide});
+
+function showChase(group, points, normal) {
   for (let i=1;i<points.length;i++) {
     const start = points[i-1], end = points[i], delta = end.clone().sub(start);
     if (delta.lengthSq()<1e-6) continue;
-    const mesh = new T.Mesh(new T.CylinderGeometry(.018,.018,delta.length(),6),pvcConduitMaterial);
-    mesh.position.copy(start).lerp(end,.5);
-    mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
-    group.add(mesh);
+    const midpoint = start.clone().lerp(end,.5);
+    const direction = delta.clone().normalize();
+    const across = new T.Vector3().crossVectors(direction,normal);
+    const orientation = new T.Matrix4().makeBasis(across,direction,normal);
+    for (const [width, offset, material] of [[.066,.004,chaseEdge],[.046,.005,chaseBed]]) {
+      const strip = new T.Mesh(new T.PlaneGeometry(width,delta.length()+width),material);
+      strip.position.copy(midpoint).addScaledVector(normal,offset);
+      strip.quaternion.setFromRotationMatrix(orientation);
+      group.add(strip);
+    }
+    const pipe = new T.Mesh(new T.CylinderGeometry(.011,.011,delta.length(),10),pvcConduitMaterial);
+    pipe.position.copy(midpoint).addScaledVector(normal,.013);
+    pipe.quaternion.setFromRotationMatrix(orientation);
+    group.add(pipe);
   }
 }
+
 for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
-  // Draw the concealed wall branches. Ceiling distribution is omitted.
+  // Depict the open wall chase at the rough-in stage.
   for (const fitting of group.children.filter(child=>child.isGroup)) {
+    const normal = new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),fitting.rotation.y);
     const start = fitting.position.clone();
-    const inward = new T.Vector3(0,0,-.03).applyAxisAngle(new T.Vector3(0,1,0),fitting.rotation.y);
-    start.add(inward);
+    start.y += .043;
     const riserZ = fitting.userData.conduitRiserZ ?? start.z;
-    wire(group,[
+    showChase(group,[
       start,
       new T.Vector3(start.x,start.y,riserZ),
       new T.Vector3(start.x,2.5,riserZ),
-    ]);
+    ],normal);
   }
 }
 
@@ -1448,7 +1462,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   if (hostel && allFloors) enabled.push('plumbing');
   const pipesOn = enabled.includes('plumbing') && layers.plumbing;
   const wiringOn = enabled.includes('electrical') && layers.electrical;
-  const xray = pipesOn || wiringOn;
+  const xray = pipesOn;
   building.visible = hostel;
   ground.visible = hostel && !foundation && (allFloors || floor==='ground');
   upper.visible = hostel && !foundation && (allFloors || floor==='first');
