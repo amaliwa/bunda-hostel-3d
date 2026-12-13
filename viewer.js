@@ -1114,6 +1114,28 @@ for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upp
   }
 }
 const stairLights = [groundStair.children.at(-1),upperStair.children.at(-1)];
+const stairElectrical = new T.Group(), landingElectrical = new T.Group();
+groundStair.add(stairElectrical);
+upperStair.add(landingElectrical);
+const circulationElectrical = [stairElectrical,landingElectrical];
+
+function twoWaySwitch(group,x,z,angle,title,detail) {
+  const fitting = ep20(group,x,z,1.1,'switch',angle);
+  fitting.userData.inspect = {title,detail};
+}
+
+for (const floorElectrical of electrical20) {
+  twoWaySwitch(floorElectrical,3.845,Z+.46,Math.PI/2,'Corridor light · near end',
+    'Two-way control. Either corridor switch controls the same floor’s corridor light.');
+}
+twoWaySwitch(stairElectrical,3.845,end-.71,Math.PI/2,'Ground corridor light · far end',
+  'Two-way control paired with the switch at the other end of the ground corridor.');
+twoWaySwitch(landingElectrical,3.845,end-.71,Math.PI/2,'First-floor corridor light · far end',
+  'Two-way control paired with the switch at the other end of the first-floor corridor.');
+twoWaySwitch(stairElectrical,6.075,sz+.08,-Math.PI/2,'Stair light · bottom switch',
+  'Two-way control paired with the upper landing switch for the same stair light.');
+twoWaySwitch(landingElectrical,6.075,sz+run+.14,-Math.PI/2,'Stair light · top switch',
+  'Two-way control paired with the bottom switch for the same stair light.');
 for (const light of stairLights) light.visible = false;
 let outside20=new T.Group();building.add(outside20);electrical20.push(outside20);outside20.visible=false;for(let [x,z] of [[-1.65,1],[6.15,1],[4,14.55]])ep20(outside20,x,z,2.4,'light');
 const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
@@ -1328,7 +1350,7 @@ function showChase(group, [start,corner,end], normal) {
   group.add(pipe);
 }
 
-for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
+for (const group of [...electrical20.slice(0,2),...serviceElectrical,...circulationElectrical]) {
   // Depict the open wall chase at the rough-in stage.
   for (const fitting of group.children.filter(child=>child.isGroup)) {
     const normal = new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),fitting.rotation.y);
@@ -1516,7 +1538,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   $('plmode').value = pipesOn?'all':'off';
   $('plmode').onchange();
   electrical20.forEach((group,index)=>{group.visible=wiringOn && (index<2 || allFloors);});
-  for (const group of [...serviceElectrical,...stairLights]) group.visible = wiringOn;
+  for (const group of [...serviceElectrical,...stairLights,...circulationElectrical]) group.visible = wiringOn;
   outsideServiceLights.visible = wiringOn && allFloors;
   if (xray!==xrayActive) {
     for (const [mesh,original] of originalMaterials) {
@@ -1565,7 +1587,7 @@ function setExploreMode(active, extension) {
   cameraTween = null;
   orbit.enabled = false;
   inspectCard.hidden = true;
-  setViewerView({scope:'site',floor:'all',layers:{walls:true,roof:false,appliances:true},extension,instant:true});
+  setViewerView({scope:'site',floor:'all',layers:{walls:true,roof:false,appliances:true,electrical:true},extension,instant:true});
   labels.visible = false;
   const visible = mesh=>{
     for (let node=mesh;node;node=node.parent) if (!node.visible) return false;
