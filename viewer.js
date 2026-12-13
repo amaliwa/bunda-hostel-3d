@@ -1077,24 +1077,24 @@ for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upp
   g.visible = service.visible = false;
   for (let i=0;i<3;i++) {
     const z = Z+.23+i*3.115;
-    ep20(g,.28,z+.65,.3,'socket',Math.PI/2);
-    ep20(g,3.65,z+2.35,.3,'socket',-Math.PI/2);
-    ep20(g,3.65,z+.9,1.2,'switch',-Math.PI/2);
+    ep20(g,.23,z+.65,.3,'socket',Math.PI/2);
+    ep20(g,3.73,z+2.35,.3,'socket',-Math.PI/2);
+    ep20(g,3.73,z+.9,1.2,'switch',-Math.PI/2);
     ep20(g,1.95,z+1.5,2.58,'light');
   }
   ep20(g,4.2,6.2,2.58,'light');
   ep20(up?upperStair:groundStair,5.3,11,2.58,'light');
   ep20(service,8.4,12.2,2.58,'light');
-  ep20(service,6.35,up?10:7.05,1.2,'switch');
+  ep20(service,6.305,up?10:8.05,1.2,'switch',Math.PI/2);
   if (!up) {
     ep20(service,8,8,2.58,'light');
     ep20(g,2.3,2.2,2.58,'light');
-    ep20(g,5.65,4.3,1.2,'switch');
-    ep20(g,3.7,.3,1.15,'socket');
-    ep20(g,2.8,.3,.45,'socket');
-    ep20(g,2.78,.24,1.18,'cooker');
+    ep20(g,5.848,3.1,1.2,'switch',-Math.PI/2);
+    ep20(g,3.7,.23,1.15,'socket');
+    ep20(g,2.8,.23,.45,'socket');
+    ep20(g,2.78,.23,1.18,'cooker');
     // This socket is below the veranda window. Turn past the jamb before rising.
-    const verandaSocket = ep20(g,-1.3,3.7,.3,'socket',Math.PI/2);
+    const verandaSocket = ep20(g,loungeFrontX+.23,3.7,.3,'socket',Math.PI/2);
     verandaSocket.userData.conduitRiserZ = 4.14;
   }
 }
@@ -1104,7 +1104,7 @@ let outside20=new T.Group();building.add(outside20);electrical20.push(outside20)
 const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
 for (const z of [8,13.5]) ep20(outsideServiceLights,9.98,z,2.4,'light');
 outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
-let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: white PVC conduit · yellow light points · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
+let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: concealed white PVC wall branches · yellow light points · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
 const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectEstimate{border-top:1px solid #ffffff30;margin-top:8px;padding-top:8px}#inspectEstimate strong{display:block;color:#a7e0c5}#inspectEstimate small{color:#d0ded4}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
@@ -1285,19 +1285,16 @@ function wire(group, points) {
   }
 }
 for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
-  const points = group.children.filter(mesh=>mesh.userData.inspect);
-  const lights = points.filter(mesh=>mesh.material===em20);
-  for (const point of points.filter(mesh=>mesh.material!==em20)) {
-    const start = point.position;
-    const nearest = lights.reduce((a,b)=>a.position.distanceToSquared(start)<b.position.distanceToSquared(start)?a:b).position;
-    const riserZ = point.userData.conduitRiserZ ?? start.z;
+  // Draw the concealed wall branches. Ceiling distribution is omitted.
+  for (const fitting of group.children.filter(child=>child.isGroup)) {
+    const start = fitting.position.clone();
+    const inward = new T.Vector3(0,0,-.03).applyAxisAngle(new T.Vector3(0,1,0),fitting.rotation.y);
+    start.add(inward);
+    const riserZ = fitting.userData.conduitRiserZ ?? start.z;
     wire(group,[
       start,
       new T.Vector3(start.x,start.y,riserZ),
-      new T.Vector3(start.x,2.62,riserZ),
-      new T.Vector3(nearest.x,2.62,riserZ),
-      new T.Vector3(nearest.x,2.62,nearest.z),
-      nearest,
+      new T.Vector3(start.x,2.5,riserZ),
     ]);
   }
 }
