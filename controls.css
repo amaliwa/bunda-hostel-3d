@@ -64,7 +64,11 @@ body.viewer-ready #inspectCard{top:calc(max(12px,env(safe-area-inset-top)) + 68p
 .viewer-gesture-cue + .viewer-gesture-cue{border-inline-start:1px solid #476a5540}
 .viewer-gesture-cue>div{height:38px;display:grid;place-items:center}
 .viewer-gesture-cue svg{width:26px;height:26px;color:#174536}
-.viewer-pinch-animation{display:block;margin-block:-13px}
+.viewer-pinch-animation{
+  display:block;
+  margin-block:-13px;
+  filter:grayscale(1) sepia(1) hue-rotate(90deg) saturate(1.35);
+}
 .viewer-gesture-guide.is-dismissing{opacity:0}
 @media(prefers-reduced-motion:no-preference){
   .viewer-gesture-guide .viewer-gesture-cue:first-child svg{animation:viewer-drag-hint .65s ease-in-out .25s}
