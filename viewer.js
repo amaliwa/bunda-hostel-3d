@@ -1069,6 +1069,7 @@ function ep20(group,x,z,y,type,rotation=0) {
   };
   const plateDepth = type==='switch' ? .006 : .027;
   box(fitting,-width/2,0,0,width,plateDepth,.086,accessoryFace);
+  box(fitting,-width/2+.004,.004,-.008,width-.008,.014,.012,accessoryFace);
   if (socket) {
     for (const center of [-.035,.035]) {
       box(fitting,center-.005,.027,.035,.010,.003,.014,rail);
@@ -1288,28 +1289,43 @@ for (const mesh of [...wallMeshes,...roofMeshes]) {
 
 // Diagrammatic electrical runs connect the existing points on each floor.
 const pvcConduitMaterial = mat(0xf2f2ee);
-const chaseEdge = new T.MeshStandardMaterial({color:0x857c6d,roughness:1,side:T.DoubleSide});
-const chaseBed = new T.MeshStandardMaterial({color:0x514a40,roughness:1,side:T.DoubleSide});
+const chaseBed = new T.MeshStandardMaterial({color:0x746d62,roughness:1,side:T.DoubleSide});
 
-function showChase(group, points, normal) {
-  for (let i=1;i<points.length;i++) {
-    const start = points[i-1], end = points[i], delta = end.clone().sub(start);
-    if (delta.lengthSq()<1e-6) continue;
-    const midpoint = start.clone().lerp(end,.5);
-    const direction = delta.clone().normalize();
-    const across = new T.Vector3().crossVectors(direction,normal);
-    const orientation = new T.Matrix4().makeBasis(across,direction,normal);
-    for (const [width, offset, material] of [[.066,.004,chaseEdge],[.046,.005,chaseBed]]) {
-      const strip = new T.Mesh(new T.PlaneGeometry(width,delta.length()+width),material);
-      strip.position.copy(midpoint).addScaledVector(normal,offset);
-      strip.quaternion.setFromRotationMatrix(orientation);
-      group.add(strip);
-    }
-    const pipe = new T.Mesh(new T.CylinderGeometry(.011,.011,delta.length(),10),pvcConduitMaterial);
-    pipe.position.copy(midpoint).addScaledVector(normal,.013);
-    pipe.quaternion.setFromRotationMatrix(orientation);
-    group.add(pipe);
+function showChase(group, [start,corner,end], normal) {
+  const path = new T.CurvePath();
+  if (start.distanceToSquared(corner)<1e-6) {
+    path.add(new T.LineCurve3(start,end));
+  } else {
+    const bend = .055;
+    const approach = corner.clone().lerp(start,bend/corner.distanceTo(start));
+    const departure = corner.clone().lerp(end,bend/corner.distanceTo(end));
+    path.add(new T.LineCurve3(start,approach));
+    path.add(new T.QuadraticBezierCurve3(approach,corner,departure));
+    path.add(new T.LineCurve3(departure,end));
   }
+  const segments = path.curves.length===1 ? 1 : 40;
+  const vertices = [], indices = [];
+  const samples = path.getSpacedPoints(segments);
+  for (let k=0;k<samples.length;k++) {
+    const point = samples[k];
+    const tangent = samples[Math.min(k+1,segments)].clone().sub(samples[Math.max(k-1,0)]).normalize();
+    const side = tangent.cross(normal);
+    for (const offset of [-.019,.019]) {
+      vertices.push(...point.clone().addScaledVector(normal,.003).addScaledVector(side,offset).toArray());
+    }
+    if (k>0) {
+      const j = k*2;
+      indices.push(j-2,j-1,j,j,j-1,j+1);
+    }
+  }
+  const groove = new T.BufferGeometry();
+  groove.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  groove.setIndex(indices);
+  groove.computeVertexNormals();
+  group.add(new T.Mesh(groove,chaseBed));
+  const pipe = new T.Mesh(new T.TubeGeometry(path,segments,.009,8,false),pvcConduitMaterial);
+  pipe.position.addScaledVector(normal,.011);
+  group.add(pipe);
 }
 
 for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
@@ -1331,13 +1347,18 @@ const loungePanel = new T.Group();
 loungePanel.position.set(loungeFrontX+.23,1.36,1.9);
 loungePanel.userData.inspect = {
   title:'Proposed hostel breaker panel',
-  detail:'Inside the lounge, between the veranda door and window. Local isolation for lighting, sockets, cooker and geyser.',
+  detail:'Inside the lounge, between the veranda door and window. Illustrative recessed enclosure with breaker levers. Circuit ratings are provisional.',
 };
 electrical20[0].add(loungePanel);
-const panelHousing = mat(0x465d53), panelCover = mat(0xd9dfd9);
-box(loungePanel,0,0,0,.10,.36,.42,panelHousing);
-box(loungePanel,.10,.018,.018,.018,.324,.384,panelCover);
-box(loungePanel,.118,.276,.17,.012,.034,.082,panelHousing);
+const panelFrame = mat(0xc6c8c5), panelInterior = mat(0x3d4141), breakerLever = mat(0x245c9d);
+box(loungePanel,0,0,0,.007,.36,.24,panelInterior);
+for (const z of [0,.346]) box(loungePanel,0,z,0,.022,.014,.24,panelFrame);
+for (const y of [0,.226]) box(loungePanel,0,.014,y,.022,.332,.014,panelFrame);
+box(loungePanel,.007,.033,.08,.009,.294,.075,panelFrame);
+for (const [z,width] of [[.044,.052],[.104,.041],[.153,.041],[.202,.041],[.251,.041]]) {
+  box(loungePanel,.016,z,.086,.014,width,.064,accessoryFace);
+  box(loungePanel,.03,z+.008,.103,.009,width-.016,.018,breakerLever);
+}
 
 let xrayActive = false;
 const extensionGroups = [extensionGround,extensionUpper,extendedWingRoof,longerStructure];
