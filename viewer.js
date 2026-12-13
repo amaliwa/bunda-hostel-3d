@@ -1066,6 +1066,7 @@ function ep20(group,x,z,y,type,rotation=0) {
   } else {
     box(fitting,-.011,.027,.023,.022,.006,.039,cooker?cookerRocker:rockerFace);
   }
+  return fitting;
 }
 for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upperService,true]]) {
   const g = new T.Group(), service = new T.Group();
@@ -1092,7 +1093,9 @@ for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upp
     ep20(g,3.7,.3,1.15,'socket');
     ep20(g,2.8,.3,.45,'socket');
     ep20(g,2.78,.24,1.18,'cooker');
-    ep20(g,-1.3,3.7,.3,'socket');
+    // This socket is below the veranda window. Turn past the jamb before rising.
+    const verandaSocket = ep20(g,-1.3,3.7,.3,'socket',Math.PI/2);
+    verandaSocket.userData.conduitRiserZ = 4.14;
   }
 }
 const stairLights = [groundStair.children.at(-1),upperStair.children.at(-1)];
@@ -1287,7 +1290,15 @@ for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
   for (const point of points.filter(mesh=>mesh.material!==em20)) {
     const start = point.position;
     const nearest = lights.reduce((a,b)=>a.position.distanceToSquared(start)<b.position.distanceToSquared(start)?a:b).position;
-    wire(group,[start,new T.Vector3(start.x,2.62,start.z),new T.Vector3(nearest.x,2.62,start.z),nearest]);
+    const riserZ = point.userData.conduitRiserZ ?? start.z;
+    wire(group,[
+      start,
+      new T.Vector3(start.x,start.y,riserZ),
+      new T.Vector3(start.x,2.62,riserZ),
+      new T.Vector3(nearest.x,2.62,riserZ),
+      new T.Vector3(nearest.x,2.62,nearest.z),
+      nearest,
+    ]);
   }
 }
 
