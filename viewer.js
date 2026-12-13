@@ -1052,9 +1052,10 @@ function ep20(group,x,z,y,type,rotation=0) {
     title:socket?'Twin switched socket':cooker?'Cooker control switch':'Rocker light switch',
     detail:socket?'White surface-mounted plate with two three-pin outlets'
       :cooker?'White control plate with a red rocker beside the cooker. Position indicative.'
-        :'White wall plate with a single rocker',
+        :'Flush-mounted white faceplate with a single rocker',
   };
-  box(fitting,-width/2,0,0,width,.027,.086,accessoryFace);
+  const plateDepth = type==='switch' ? .006 : .027;
+  box(fitting,-width/2,0,0,width,plateDepth,.086,accessoryFace);
   if (socket) {
     for (const center of [-.035,.035]) {
       box(fitting,center-.005,.027,.035,.010,.003,.014,rail);
@@ -1064,7 +1065,7 @@ function ep20(group,x,z,y,type,rotation=0) {
       box(fitting,center+.014,.027,.056,.013,.004,.019,rockerFace);
     }
   } else {
-    box(fitting,-.011,.027,.023,.022,.006,.039,cooker?cookerRocker:rockerFace);
+    box(fitting,-.011,plateDepth,.023,.022,.006,.039,cooker?cookerRocker:rockerFace);
   }
   return fitting;
 }
