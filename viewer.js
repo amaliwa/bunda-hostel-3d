@@ -1032,7 +1032,41 @@ box(kitchen,2.9,.24,0,.65,.65,.9,ceramic);box(kitchen,2.95,.84,.25,.55,.025,.42,
 box(kitchen,2.08,.24,0,.68,.66,1.72,ceramic);box(kitchen,2.1,.9,.06,.64,.035,1.12,white);box(kitchen,2.1,.9,1.21,.64,.035,.48,white);box(kitchen,2.18,.94,.8,.035,.035,.25,metal);box(kitchen,2.18,.94,1.28,.035,.035,.22,metal);
 $('kitchen').checked=true;kitchen.visible=true;fixtureGroups.push(kitchen);const prevFit=$('fixturetoggle').onclick;$('fixturetoggle').onclick=()=>{prevFit();$('kitchen').checked=kitchen.visible;};
 let kb=document.createElement('button');kb.id='kitchentoggle';kb.type='button';kb.textContent='Kitchen';kb.setAttribute('aria-pressed','true');kb.onclick=()=>{$('kitchen').checked=!kitchen.visible;$('kitchen').onchange();pressed('kitchentoggle',$('kitchen').checked)};$('fixturetoggle').after(kb);
-const electrical20=[], serviceElectrical=[];const em20=mat(0xf4d03f),socket20=mat(0xf5f3e8),switch20=mat(0x55a5d9);function ep20(g,x,z,y,type){let m=type==='light'?em20:type==='switch'?switch20:socket20,o=box(g,x-.06,z-.06,y,.12,.12,.09,m);o.userData.inspect={title:type[0].toUpperCase()+type.slice(1)+' point',detail:'Concept electrical '+type+' location'};if(type==='socket'){for(let a of [-.025,.025])box(g,x+a-.008,z+.061,y+.025,.016,.012,.035,rail);} }
+const electrical20 = [], serviceElectrical = [];
+const em20 = mat(0xf4d03f), accessoryFace = mat(0xf5f4ef);
+const rockerFace = mat(0xffffff), cookerRocker = mat(0xbc312a);
+
+function ep20(group,x,z,y,type,rotation=0) {
+  if (type==='light') {
+    const light = box(group,x-.06,z-.06,y,.12,.12,.09,em20);
+    light.userData.inspect = {title:'Light point',detail:'Concept electrical light location'};
+    return;
+  }
+  const fitting = new T.Group();
+  fitting.position.set(x,y,z);
+  fitting.rotation.y = rotation;
+  group.add(fitting);
+  const socket = type==='socket', cooker = type==='cooker';
+  const width = socket ? .146 : .086;
+  fitting.userData.inspect = {
+    title:socket?'Twin switched socket':cooker?'Cooker control switch':'Rocker light switch',
+    detail:socket?'White surface-mounted plate with two three-pin outlets'
+      :cooker?'White control plate with a red rocker beside the cooker. Position indicative.'
+        :'White wall plate with a single rocker',
+  };
+  box(fitting,-width/2,0,0,width,.027,.086,accessoryFace);
+  if (socket) {
+    for (const center of [-.035,.035]) {
+      box(fitting,center-.005,.027,.035,.010,.003,.014,rail);
+      for (const offset of [-.012,.012]) {
+        box(fitting,center+offset-.006,.027,.019,.012,.003,.007,rail);
+      }
+      box(fitting,center+.014,.027,.056,.013,.004,.019,rockerFace);
+    }
+  } else {
+    box(fitting,-.011,.027,.023,.022,.006,.039,cooker?cookerRocker:rockerFace);
+  }
+}
 for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upperService,true]]) {
   const g = new T.Group(), service = new T.Group();
   parent.add(g);
@@ -1042,9 +1076,9 @@ for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upp
   g.visible = service.visible = false;
   for (let i=0;i<3;i++) {
     const z = Z+.23+i*3.115;
-    ep20(g,.28,z+.65,.3,'socket');
-    ep20(g,3.65,z+2.35,.3,'socket');
-    ep20(g,3.65,z+.9,1.2,'switch');
+    ep20(g,.28,z+.65,.3,'socket',Math.PI/2);
+    ep20(g,3.65,z+2.35,.3,'socket',-Math.PI/2);
+    ep20(g,3.65,z+.9,1.2,'switch',-Math.PI/2);
     ep20(g,1.95,z+1.5,2.58,'light');
   }
   ep20(g,4.2,6.2,2.58,'light');
@@ -1057,6 +1091,7 @@ for (const [parent,serviceParent,up] of [[ground,groundService,false],[upper,upp
     ep20(g,5.65,4.3,1.2,'switch');
     ep20(g,3.7,.3,1.15,'socket');
     ep20(g,2.8,.3,.45,'socket');
+    ep20(g,2.78,.24,1.18,'cooker');
     ep20(g,-1.3,3.7,.3,'socket');
   }
 }
@@ -1066,7 +1101,7 @@ let outside20=new T.Group();building.add(outside20);electrical20.push(outside20)
 const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
 for (const z of [8,13.5]) ep20(outsideServiceLights,9.98,z,2.4,'light');
 outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
-let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: white PVC conduit · yellow lights · blue switches · white sockets';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
+let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: white PVC conduit · yellow light points · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
 const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectEstimate{border-top:1px solid #ffffff30;margin-top:8px;padding-top:8px}#inspectEstimate strong{display:block;color:#a7e0c5}#inspectEstimate small{color:#d0ded4}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
