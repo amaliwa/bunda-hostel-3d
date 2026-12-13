@@ -1033,13 +1033,26 @@ box(kitchen,2.08,.24,0,.68,.66,1.72,ceramic);box(kitchen,2.1,.9,.06,.64,.035,1.1
 $('kitchen').checked=true;kitchen.visible=true;fixtureGroups.push(kitchen);const prevFit=$('fixturetoggle').onclick;$('fixturetoggle').onclick=()=>{prevFit();$('kitchen').checked=kitchen.visible;};
 let kb=document.createElement('button');kb.id='kitchentoggle';kb.type='button';kb.textContent='Kitchen';kb.setAttribute('aria-pressed','true');kb.onclick=()=>{$('kitchen').checked=!kitchen.visible;$('kitchen').onchange();pressed('kitchentoggle',$('kitchen').checked)};$('fixturetoggle').after(kb);
 const electrical20 = [], serviceElectrical = [];
-const em20 = mat(0xf4d03f), accessoryFace = mat(0xf5f4ef);
+const accessoryFace = mat(0xf5f4ef);
 const rockerFace = mat(0xffffff), cookerRocker = mat(0xbc312a);
 
 function ep20(group,x,z,y,type,rotation=0) {
   if (type==='light') {
-    const light = box(group,x-.06,z-.06,y,.12,.12,.09,em20);
-    light.userData.inspect = {title:'Light point',detail:'Concept electrical light location'};
+    const holder = new T.Mesh(new T.CylinderGeometry(.048,.048,.014,20),accessoryFace);
+    holder.position.set(x,y+.083,z);
+    holder.userData.inspect = {
+      title:'Round white bulb holder',
+      detail:'Round mounting plate with a short white body, based on the supplied fitting photo.',
+    };
+    const body = new T.Mesh(
+      new T.LatheGeometry([
+        new T.Vector2(.034,0), new T.Vector2(.034,-.041),
+        new T.Vector2(.025,-.041), new T.Vector2(.025,-.012),
+        new T.Vector2(0,-.012),
+      ],24),accessoryFace
+    );
+    holder.add(body);
+    group.add(holder);
     return;
   }
   const fitting = new T.Group();
@@ -1105,7 +1118,7 @@ let outside20=new T.Group();building.add(outside20);electrical20.push(outside20)
 const outsideServiceLights = new T.Group(); groundService.add(outsideServiceLights);
 for (const z of [8,13.5]) ep20(outsideServiceLights,9.98,z,2.4,'light');
 outsideServiceLights.visible = false;let gate20=new T.Group();earlySite.add(gate20);electrical20.push(gate20);gate20.visible=false;ep20(gate20,-40,0,2.3,'light');
-let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: concealed white PVC wall branches · yellow light points · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
+let eb20=document.createElement('button');eb20.id='electrictoggle';eb20.type='button';eb20.textContent='Electrical: off';eb20.setAttribute('aria-pressed','false');eb20.onclick=()=>{let v=!electrical20[0].visible;electrical20.forEach(g=>g.visible=v);eb20.textContent='Electrical: '+(v?'on':'off');pressed('electrictoggle',v)};$('fixturetoggle').after(eb20);let legend20=document.createElement('small');legend20.textContent='Electrical concept: concealed white PVC wall branches · round white bulb holders · white switches and sockets · red cooker control';legend20.style.display='none';eb20.after(legend20);eb20.addEventListener('click',()=>legend20.style.display=electrical20[0].visible?'block':'none');
 
 // Interaction layer: active states, walk speed and click/tap inspection.
 const extraStyle=document.createElement('style');extraStyle.textContent=`button[aria-pressed="true"]{background:#354c43;color:#fff;border-color:#354c43;font-weight:600}#move{background:#ffffffd8;padding:8px;border-radius:12px;box-shadow:0 2px 10px #0002}#move button{min-width:40px;min-height:40px}#inspectCard{position:fixed;right:16px;bottom:16px;z-index:12;box-sizing:border-box;max-width:min(320px,calc(100% - 32px));background:#1f2f29f2;color:#f4f7f5;padding:11px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;font-size:13px;line-height:1.5}#inspectCard[hidden]{display:none}#inspectCard header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}#inspectCard b{color:#a7e0c5}#inspectEstimate{border-top:1px solid #ffffff30;margin-top:8px;padding-top:8px}#inspectEstimate strong{display:block;color:#a7e0c5}#inspectEstimate small{color:#d0ded4}#inspectCard button{background:transparent;border:0;color:#cbd5d0;min-width:36px;min-height:36px;padding:0 6px;margin:0;font-size:18px}`;document.head.append(extraStyle);
