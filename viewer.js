@@ -394,6 +394,8 @@ roofAssembly(-1.65,-.1,7.85,4.98,2.9,.45);
 const serviceRoof = new T.Group();
 roofs.add(serviceRoof);
 roofAssembly(6.075,9.55,3.95,5.02,6,.35,serviceRoof);
+// Lower roof over the single-storey laundry projection.
+roofAssembly(6.075,6.55,3.95,3.105,3.05,.25,serviceRoof);
 for (let i=1;i<serviceOutline.length;i++) line(serviceRoof,serviceOutline[i-1],serviceOutline[i],.99,slab,6);
 const baseWingRoof = new T.Group(), extendedWingRoof = new T.Group();
 roofs.add(baseWingRoof,extendedWingRoof);
@@ -1363,7 +1365,6 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   const site = scope==='site';
   const hostel = site || scope==='hostel';
   const allFloors = site || floor==='all';
-  const groundWithFence = scope==='hostel' && floor==='ground';
   const foundation = scope==='hostel' && floor==='foundation';
   const gatehouse = site || scope==='gatehouse';
   const tankScope = scope==='tank';
@@ -1372,7 +1373,7 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   orbit.maxPolarAngle = foundation ? foundationOrbitLimit
     : (tankScope || latrineScope) ? serviceOrbitLimit : normalOrbitLimit;
   const enabled = [];
-  if (site || (hostel && !foundation) || gatehouse || fenceScope || latrineScope) enabled.push('walls');
+  if (site || (hostel && !foundation) || gatehouse || latrineScope) enabled.push('walls');
   if ((hostel && allFloors) || gatehouse || latrineScope) enabled.push('roof');
   if (hostel && !foundation) enabled.push('appliances','electrical');
   if (hostel && allFloors) enabled.push('plumbing');
@@ -1388,16 +1389,14 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
   context.visible = !foundation;
   court.visible = !foundation;
   guard.visible = gatehouse;
-  perimeterFence.visible = (site || fenceScope || groundWithFence) && layers.walls;
-  sharedGatehouseWalls.visible = (gatehouse || fenceScope || groundWithFence) && layers.walls;
   for (const mesh of guard.children) if (mesh.material===fence) mesh.visible = layers.walls;
   futureWater.visible = site || tankScope;
   clotheslines.visible = site || tankScope || (scope==='hostel' && !foundation);
   earlySite.visible = site || tankScope || scope==='hostel' && !foundation;
   showParking(site);
-  labels.visible = site || fenceScope || groundWithFence;
+  labels.visible = !foundation;
   for (const {sp,corner} of labelItems) {
-    if (sp.parent===labels && !siteLabels.includes(sp)) sp.visible = !groundWithFence || corner || sp===cbRoadLabel || sp===pamandaRoadLabel;
+    if (sp.parent===labels && !siteLabels.includes(sp)) sp.visible = site || fenceScope || corner || sp===cbRoadLabel || sp===pamandaRoadLabel;
   }
   sandLabel.visible = site;
   siteLabels.forEach(sprite=>{sprite.visible=site;});
@@ -1435,7 +1434,9 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
           : latrineScope?new T.Vector3(latrineX,1.15,latrineZ):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
       if (scope==='hostel' && camera.aspect<.85) offset.multiplyScalar(.85/Math.max(camera.aspect,.45));
-      const framing = groundWithFence ? frameSite([...pts,cbOffset(C),cbOffset(B)]) : {target,position:target.clone().add(offset)};
+      const framing = hostel && !foundation
+        ? frameSite([...pts,cbOffset(C),cbOffset(B)])
+        : {target,position:target.clone().add(offset)};
       if (instant) {
         cameraTween = null;
         camera.position.copy(framing.position);
