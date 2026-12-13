@@ -1046,9 +1046,9 @@ function ep20(group,x,z,y,type,rotation=0) {
     };
     const body = new T.Mesh(
       new T.LatheGeometry([
-        new T.Vector2(.034,0), new T.Vector2(.034,-.041),
-        new T.Vector2(.025,-.041), new T.Vector2(.025,-.012),
-        new T.Vector2(0,-.012),
+        new T.Vector2(0,-.012), new T.Vector2(.025,-.012),
+        new T.Vector2(.025,-.041), new T.Vector2(.034,-.041),
+        new T.Vector2(.034,0),
       ],24),accessoryFace
     );
     holder.add(body);
