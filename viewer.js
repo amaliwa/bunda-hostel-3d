@@ -1256,6 +1256,18 @@ for (const group of [...electrical20.slice(0,2),...serviceElectrical]) {
   }
 }
 
+const loungePanel = new T.Group();
+loungePanel.position.set(loungeFrontX+.23,1.36,1.9);
+loungePanel.userData.inspect = {
+  title:'Proposed hostel breaker panel',
+  detail:'Inside the lounge, between the veranda door and window. Local isolation for lighting, sockets, cooker and geyser.',
+};
+electrical20[0].add(loungePanel);
+const panelHousing = mat(0x465d53), panelCover = mat(0xd9dfd9);
+box(loungePanel,0,0,0,.10,.36,.42,panelHousing);
+box(loungePanel,.10,.018,.018,.018,.324,.384,panelCover);
+box(loungePanel,.118,.276,.17,.012,.034,.082,panelHousing);
+
 let xrayActive = false;
 const extensionGroups = [extensionGround,extensionUpper,extendedWingRoof,longerStructure];
 const extensionClip = new T.Plane();
