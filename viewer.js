@@ -594,6 +594,7 @@ orbit.target.copy(DEFAULT_TARGET);
 orbit.update();
 function pressed(id,on){let el=$(id);if(el)el.setAttribute('aria-pressed',String(!!on));}
 function stopWalking(){walking=false;orbit.enabled=true;$('move').style.display='none';pressed('walk',false);}
+let siteOrbit = null;
 function glideTo(position,target,duration=.45){stopWalking();cameraTween={fromPos:camera.position.clone(),toPos:position.clone(),fromTarget:orbit.target.clone(),toTarget:target.clone(),elapsed:0,duration};}
 function orient(){pivot.rotation.y=(90-Number($('orientation').value))*Math.PI/180;rebuildCourt();}
 function solar(){let h=Number($('time').value),r=Math.PI/180,lat=-14.2*r,d=Number($('season').value)*r,H=(h-12)*15*r;let east=-Math.cos(d)*Math.sin(H),north=Math.sin(d)*Math.cos(lat)-Math.cos(d)*Math.sin(lat)*Math.cos(H),up=Math.sin(lat)*Math.sin(d)+Math.cos(lat)*Math.cos(d)*Math.cos(H);let az=(Math.atan2(east,north)/r+360)%360;sun.position.set(-20+east*100,up*100,15-north*100);sun.intensity=up>0?2:0;ambient.intensity=up>0?1.3:.35;scene.background.set(up>0?0xdce4e8:0x152337);$('solar').textContent='Solar '+h.toFixed(2)+' h · elevation '+(Math.asin(up)/r).toFixed(1)+'° · azimuth '+az.toFixed(0)+'°';}
@@ -618,7 +619,7 @@ renderer.domElement.onpointerup=()=>drag=null;
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
 let clock=new T.Clock();
 let firstRender = true;
-renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);exploreMode.update(dt);updateLabels();renderExtensionFrame();
+renderer.setAnimationLoop(()=>{let dt=Math.min(clock.getDelta(),.05);if(cameraTween){cameraTween.elapsed+=dt;let t=Math.min(1,cameraTween.elapsed/cameraTween.duration),e=t*t*(3-2*t);camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,e);orbit.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,e);orbit.update();if(t===1)cameraTween=null}else if(siteOrbit){advanceSiteOrbit(dt)}if(walking){camera.rotation.set(pitch,yaw,0,'YXZ');let f=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),speed=fastWalk?7:3;if(keys.w||keys.arrowup)camera.position.addScaledVector(f,dt*speed);if(keys.s||keys.arrowdown)camera.position.addScaledVector(f,-dt*speed);if(keys.a||keys.arrowleft)camera.position.addScaledVector(r,-dt*speed);if(keys.d||keys.arrowright)camera.position.addScaledVector(r,dt*speed)}updateExtension(dt);exploreMode.update(dt);updateLabels();renderExtensionFrame();
   updateWallHint(dt);
   if (firstRender) {
     firstRender = false;
@@ -1600,9 +1601,18 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
     xrayActive = xray;
   }
   if (focus) {
+    siteOrbit = null;
     if (site) {
       const {target,position} = frameSite([...pts,...cbRoadPoints,[-85,39],[-79,-9],[46,64]],true);
-      glideTo(position,target);
+      if (reducedMotion.matches || instant) {
+        cameraTween = null;
+        camera.position.copy(position);
+        orbit.target.copy(target);
+        orbit.update();
+      } else {
+        glideTo(position,target,1.8);
+        siteOrbit = {target,offset:position.clone().sub(target),elapsed:0};
+      }
     }
     else if (fenceScope) $('top').click();
     else {
@@ -1613,15 +1623,16 @@ function setViewerView({scope,floor,layers,focus,extension,instant}) {
           : latrineScope?new T.Vector3(latrineX,1.15,latrineZ):new T.Vector3(gateX,1.2,gateZ);
       const offset = scope==='hostel'?new T.Vector3(-17,17,15):tankScope?new T.Vector3(-10,12,9):new T.Vector3(-9,9,8);
       if (scope==='hostel' && camera.aspect<.85) offset.multiplyScalar(.85/Math.max(camera.aspect,.45));
-      const framing = hostel && !foundation
-        ? frameSite([...pts,cbOffset(C),cbOffset(B)])
-        : {target,position:target.clone().add(offset)};
-      if (instant) {
+      const closeHostel = hostel && !foundation && !instant;
+      const framing = closeHostel ? frameHostel(target,floor==='all'?1.15:1)
+        : hostel && !foundation ? frameSite([...pts,cbOffset(C),cbOffset(B)])
+          : {target,position:target.clone().add(offset)};
+      if (instant || reducedMotion.matches) {
         cameraTween = null;
         camera.position.copy(framing.position);
         orbit.target.copy(framing.target);
         orbit.update();
-      } else glideTo(framing.position,framing.target);
+      } else glideTo(framing.position,framing.target,closeHostel?2.2:.45);
     }
   }
   return {xray,enabled};
@@ -1636,6 +1647,7 @@ function setExploreMode(active, extension) {
     orbit.enabled = true;
     return;
   }
+  stopSiteOrbit();
   stopWalking();
   cameraTween = null;
   orbit.enabled = false;
@@ -1665,6 +1677,36 @@ function setExploreMode(active, extension) {
   heading.y = 0;
   exploreMode.start({spawn,heading:heading.normalize(),colliders:colliders.filter(visible),surfaces:surfaces.filter(visible)});
 }
+function frameHostel(target, scale=1) {
+  const direction = camera.position.clone().sub(orbit.target).normalize();
+  if (direction.y<.45) direction.setY(.65).normalize();
+  const distance = 27*scale*Math.max(1,.85/Math.max(.45,camera.aspect));
+  return {target,position:target.clone().addScaledVector(direction,distance)};
+}
+
+const siteOrbitAxis = new T.Vector3(0,1,0);
+function advanceSiteOrbit(dt) {
+  if (reducedMotion.matches) {
+    siteOrbit = null;
+    return;
+  }
+  siteOrbit.elapsed += dt;
+  const progress = Math.min(1,siteOrbit.elapsed/32);
+  const angle = Math.PI*2*(progress-Math.sin(Math.PI*2*progress)/(Math.PI*2));
+  camera.position.copy(siteOrbit.offset).applyAxisAngle(siteOrbitAxis,angle).add(siteOrbit.target);
+  orbit.update();
+  if (progress===1) siteOrbit = null;
+}
+
+function stopSiteOrbit() {
+  if (!siteOrbit) return;
+  siteOrbit = null;
+  cameraTween = null;
+}
+for (const event of ['pointerdown','wheel','keydown']) {
+  window.addEventListener(event,stopSiteOrbit,{capture:true,passive:true});
+}
+
 const interfaceControls = mountViewerControls($('viewer-interface'), {
   setView: setViewerView,
   setExplore: setExploreMode,
@@ -1675,6 +1717,7 @@ const interfaceControls = mountViewerControls($('viewer-interface'), {
     return $('solar').textContent.split(' · ').slice(1).join(' · ');
   },
   resetScene() {
+    stopSiteOrbit();
     $('reset').click();
     inspectCard.hidden = true;
   },
@@ -1699,9 +1742,8 @@ if (!reducedMotion.matches) {
       return;
     }
     const target = building.localToWorld(new T.Vector3(3.7,0,7.23));
-    const direction = camera.position.clone().sub(orbit.target).normalize();
-    const distance = 27*Math.max(1,.85/Math.max(.45,camera.aspect));
-    glideTo(target.clone().addScaledVector(direction,distance),target,2.6);
+    const framing = frameHostel(target);
+    glideTo(framing.position,framing.target,2.6);
     introTween = cameraTween;
     setTimeout(stopIntro,3500);
   },750);
