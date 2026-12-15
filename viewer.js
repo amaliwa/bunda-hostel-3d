@@ -1683,3 +1683,29 @@ for (const event of ['pointerdown','wheel']) {
   renderer.domElement.addEventListener(event,interfaceControls.collapse,{passive:true});
 }
 document.body.classList.add('viewer-ready');
+if (!reducedMotion.matches) {
+  let introTween;
+  const interactionEvents = ['pointerdown','wheel','keydown'];
+  function stopIntro(event) {
+    if (event) {
+      clearTimeout(introDelay);
+      if (introTween && cameraTween===introTween) cameraTween = null;
+    }
+    for (const type of interactionEvents) window.removeEventListener(type,stopIntro,true);
+  }
+  const introDelay = setTimeout(()=>{
+    if (reducedMotion.matches || cameraTween) {
+      stopIntro();
+      return;
+    }
+    const target = building.localToWorld(new T.Vector3(3.7,0,7.23));
+    const direction = camera.position.clone().sub(orbit.target).normalize();
+    const distance = 27*Math.max(1,.85/Math.max(.45,camera.aspect));
+    glideTo(target.clone().addScaledVector(direction,distance),target,2.6);
+    introTween = cameraTween;
+    setTimeout(stopIntro,3500);
+  },750);
+  for (const type of interactionEvents) {
+    window.addEventListener(type,stopIntro,{capture:true,passive:true});
+  }
+}
