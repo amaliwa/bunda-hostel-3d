@@ -798,7 +798,13 @@ function roomTag(g,text,x,z,y=.55){
   const sprite = label(text,x,z,y);
   g.add(sprite);
   labelItems.at(-1).room = true;
-  if (/^(Room \d+|Added bedroom)$/.test(text)) sprite.userData.inspect.detail = '3.50 × 3.00 m clear · 10.50 m²';
+  if (/^(Room \d+|Added bedroom)$/.test(text)) {
+    sprite.userData.inspect.detail = '3.50 × 3.00 m clear · 10.50 m²';
+    sprite.userData.inspect.bedroomPlan = {
+      title:text,
+      level:g.parent===upper || g===extensionUpper ? 'First floor' : 'Ground floor',
+    };
+  }
 }
 roomTag(extensionGround,'Added bedroom',1.95,end+1.5);
 roomTag(extensionUpper,'Added bedroom',1.95,end+1.5);
@@ -1193,6 +1199,48 @@ function inspectVisibleHit(hit) {
   }
   return {title:category,detail:partSize(mesh)};
 }
+const planButton = document.createElement('button');
+planButton.type = 'button';
+planButton.textContent = 'View floor plan';
+planButton.hidden = true;
+inspectCard.append(planButton);
+
+const bedroomPlan = document.createElement('dialog');
+bedroomPlan.setAttribute('aria-labelledby','bedroomPlanTitle');
+bedroomPlan.style.cssText = 'position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;border:0;background:#f7f4eb;color:#23362e;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));overflow:auto';
+bedroomPlan.innerHTML = `
+  <div style="max-width:580px;margin:auto">
+    <form method="dialog"><button autofocus>← Back to 3D</button></form>
+    <h2 id="bedroomPlanTitle" style="margin:10px 0"></h2>
+    <label><input type="checkbox" checked> Furnishings</label>
+    <svg viewBox="0 0 590 420" role="img" aria-label="Bedroom floor plan with the window on the left and corridor on the right" style="display:block;width:100%;max-height:68dvh">
+      <rect x="69" y="68" width="350" height="300" fill="#e1e9dc"/>
+      <rect x="430.5" y="68" width="91" height="300" fill="#eae6da"/>
+      <path d="M46 56.5H430.5V68H69V168H46ZM46 268H69V368H430.5V379.5H46ZM419 68H430.5V173H419ZM419 263H430.5V368H419Z" fill="#35443d"/>
+      <path d="M54 168V268M61 168V268" stroke="#537c8a" stroke-width="3"/>
+      <path d="M419 173H329A90 90 0 0 0 419 263" fill="none" stroke="#50645a" stroke-width="2"/>
+      <path d="M69 44V22M419 44V22M69 32H419M30 68H13M30 368H13M21 68V368" stroke="#50645a"/>
+      <g fill="#23362e" font-size="19" text-anchor="middle">
+        <text x="244" y="26">3.50 m</text>
+        <text x="17" y="218" transform="rotate(-90 17 218)">3.00 m</text>
+        <text x="475" y="218" transform="rotate(-90 475 218)">Corridor</text>
+        <text x="244" y="222">10.50 m²</text>
+      </g>
+      <g id="bedroomPlanFurnishings" fill="#b7ccc0" stroke="#587668" stroke-width="2">
+        <rect x="176" y="71.5" width="197" height="95" rx="4"/>
+        <rect x="176" y="269.5" width="197" height="95" rx="4"/>
+        <rect x="70" y="148" width="45" height="140" rx="2"/>
+        <rect x="112" y="199" width="39" height="38" rx="4"/>
+      </g>
+    </svg>
+    <p style="margin:4px 0;font-size:13px">Bedroom detail · partial corridor · dimensions in metres</p>
+  </div>`;
+document.body.append(bedroomPlan);
+const planFurnishings = bedroomPlan.querySelector('input');
+planFurnishings.onchange = () => {
+  bedroomPlan.querySelector('#bedroomPlanFurnishings').setAttribute('visibility',planFurnishings.checked?'visible':'hidden');
+};
+
 function nearestInspectionHit(x,y,far=Infinity) {
   const rect = viewport.getBoundingClientRect();
   inspectionPointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
@@ -1224,6 +1272,11 @@ function inspectAt(x,y) {
     ['inspectMaterial',info.material],['inspectBasis',info.basis],
   ]) $(id).textContent = typeof value==='function'?value():value ?? '';
   $('inspectEstimate').hidden = !info.quantity;
+  planButton.hidden = !info.bedroomPlan;
+  planButton.onclick = info.bedroomPlan ? () => {
+    bedroomPlan.querySelector('h2').textContent = info.bedroomPlan.title+' · '+info.bedroomPlan.level;
+    bedroomPlan.showModal();
+  } : null;
 }
 function cancelInspectionGesture() {
   tapStart = null;
